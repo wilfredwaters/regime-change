@@ -30,7 +30,16 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.
 button,select{font:13px sans-serif;padding:5px 10px;border:1px solid #888;border-radius:6px;background:#fff;color:var(--fg);cursor:pointer}
 a{color:#1a5fb4}
 #sheet{display:contents}
-#title{position:absolute;top:10px;left:56px;z-index:500;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;width:min(430px,calc(100vw - 90px));box-sizing:border-box;box-shadow:0 1px 6px rgba(0,0,0,.15)}
+/* Left panel: title, legend and controls on top; tallies and rankings
+   below. Each section scrolls; the divider between them and the right
+   edge drag to resize. */
+#side{position:absolute;top:10px;left:10px;bottom:calc(var(--panelH) + 10px);width:var(--sideW,380px);z-index:500;display:flex;flex-direction:column;
+  background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.15);box-sizing:border-box}
+#title{flex:none;height:var(--topH,42%);overflow:auto;padding:8px 12px;box-sizing:border-box}
+#split{flex:none;height:10px;cursor:row-resize;touch-action:none;border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+  background:linear-gradient(var(--muted),var(--muted)) center/36px 3px no-repeat}
+#edge{position:absolute;top:0;bottom:0;right:-5px;width:10px;cursor:col-resize;touch-action:none}
+#split:hover,#edge:hover,#split:focus,#edge:focus{outline:none;background-color:color-mix(in srgb,var(--muted) 25%,transparent)}
 #title h1{font:700 17px/1.2 Georgia,serif;margin:0 0 2px}
 #title .sub{font-size:12px;color:var(--muted);margin:0 0 6px}
 .key{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;font-size:12px;align-items:center;margin:4px 0}
@@ -38,14 +47,14 @@ a{color:#1a5fb4}
 .sw{width:14px;height:10px;border-radius:2px;display:inline-block;box-sizing:border-box}
 #title .ctl{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 /* Running death toll, top right: grows as cases start. */
-#tally{position:absolute;top:10px;right:10px;z-index:500;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;box-shadow:0 1px 6px rgba(0,0,0,.15);text-align:right;min-width:180px}
+#tally{flex:1;min-height:0;overflow:auto;padding:8px 12px;box-sizing:border-box}
 #tally .n{font:700 28px/1.05 Georgia,serif;color:var(--dead)}
 #tally .n2{font:700 18px/1.1 Georgia,serif;color:var(--muted)}
 #tally .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 #tally .att{font-size:12px;margin-top:6px}
 /* Top bar: mode switch, then one chip per power in its chart color.
    Compare mode: chips toggle. One-power mode: chips pick one. */
-#powers{position:absolute;top:10px;left:496px;right:290px;z-index:600;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px;pointer-events:none}
+#powers{position:absolute;top:10px;left:calc(var(--sideW,380px) + 24px);right:56px;z-index:600;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px;pointer-events:none}
 #powers button{pointer-events:auto;font:600 12px sans-serif;padding:4px 8px;border-radius:16px;border:2px solid var(--pc);background:var(--panel);color:var(--fg);box-shadow:0 1px 4px rgba(0,0,0,.15)}
 #powers button[aria-pressed="true"]{background:var(--pc);color:#fff}
 #powers button small{font-weight:400;opacity:.85}
@@ -55,7 +64,7 @@ a{color:#1a5fb4}
 #powers .mode button:first-child{border-radius:16px 0 0 16px}
 #powers .mode button:last-child{border-radius:0 16px 16px 0;border-left:0}
 @media (max-width:1100px) and (min-width:701px){
-  #powers{top:auto;bottom:calc(var(--panelH) + 10px);left:10px;right:10px}
+  #powers{top:auto;bottom:calc(var(--panelH) + 10px);right:10px}
 }
 .case .by{font-weight:600}
 /* Ranked tables: power scoreboard (compare), leaders and parties (one power). */
@@ -101,8 +110,10 @@ a{color:#1a5fb4}
   #panel{position:sticky;top:0;height:170px;z-index:10;border-top:0;box-shadow:0 2px 6px rgba(0,0,0,.12)}
   #yr{font-size:22px;min-width:52px}
   #count{font-size:12px;line-height:1.3}
-  #tally{position:static;border:0;border-radius:0;box-shadow:none;text-align:left;padding:10px 16px 0;display:flex;gap:18px;align-items:baseline;flex-wrap:wrap}
-  #title{position:static;width:auto;border:0;border-radius:0;box-shadow:none;padding:10px 16px 24px}
+  #side{position:static;width:auto;border:0;border-radius:0;box-shadow:none;background:none}
+  #split,#edge{display:none}
+  #tally{order:1;overflow:visible;padding:10px 16px 0;display:flex;gap:18px;align-items:baseline;flex-wrap:wrap}
+  #title{order:2;height:auto;overflow:visible;padding:10px 16px 24px}
   .board{flex-basis:100%}
   .halo span{font-size:18px}
   .halo small{font-size:11px}
@@ -131,15 +142,7 @@ a{color:#1a5fb4}
   <svg id="chart" role="img" aria-label="Regime-change attempts under way each year by power (above) and deaths per year (below)"></svg>
 </div>
 
-<div id="tally" aria-live="polite">
-  <div><div class="l">Killed in the attempts</div><div class="n" id="tDead">0</div></div>
-  <div><div class="l">Killed under installed regimes</div><div class="n2" id="tAfter">0</div></div>
-  <div class="att" id="tAtt"></div>
-  <div class="board" id="score"><div class="l">Scoreboard</div><table><tbody></tbody></table></div>
-  <div class="board" id="party"><div class="l"></div><table><tbody></tbody></table></div>
-  <div class="board" id="rank"><div class="l"></div><table><tbody></tbody></table><button type="button">Show all</button></div>
-</div>
-
+<div id="side">
 <div id="title">
   <h1>Regime Change by Five Powers, 1893–2026</h1>
   <p class="sub">Attempts by the US, USSR/Russia, Britain, France and Germany to remove foreign governments. Compare them, or pick one power for its leaders.</p>
@@ -148,12 +151,12 @@ a{color:#1a5fb4}
     <i class="sw" style="background:var(--partial)"></i><span>Leader removed, regime stayed</span>
     <i class="sw" style="background:var(--failed)"></i><span>Failed</span>
     <i class="sw" style="background:var(--ongoing)"></i><span>Under way</span>
-    <i class="sw" style="border:2px solid #555"></i><span>Overt: invasion or open force</span>
-    <i class="sw" style="border:2px dashed #555"></i><span>Covert: agents, coups, money</span>
+    <i class="sw" style="border:2px solid var(--muted)"></i><span>Overt: invasion or open force</span>
+    <i class="sw" style="border:2px dashed var(--muted)"></i><span>Covert: agents, coups, money</span>
   </div>
   <div class="key" id="keyCompare">
-    <i class="sw" style="background:#555;border-radius:50%;width:11px;height:11px"></i><span>Got its way (solid dot)</span>
-    <i class="sw" style="border:2px solid #555;border-radius:50%;width:11px;height:11px"></i><span>Failed (hollow dot)</span>
+    <i class="sw" style="background:var(--muted);border-radius:50%;width:11px;height:11px"></i><span>Got its way (solid dot)</span>
+    <i class="sw" style="border:2px solid var(--muted);border-radius:50%;width:11px;height:11px"></i><span>Failed (hollow dot)</span>
     <i class="sw" style="background:#999;opacity:.6"></i><span>Country shaded by the power that tried most there</span>
   </div>
   <div class="ctl">
@@ -165,6 +168,17 @@ a{color:#1a5fb4}
     </select>
     <button id="aboutBtn">About</button>
   </div>
+</div>
+<div id="split" role="separator" aria-orientation="horizontal" aria-label="Drag to share the panel between its two sections" tabindex="0"></div>
+<div id="tally" aria-live="polite">
+  <div><div class="l">Killed in the attempts</div><div class="n" id="tDead">0</div></div>
+  <div><div class="l">Killed under installed regimes</div><div class="n2" id="tAfter">0</div></div>
+  <div class="att" id="tAtt"></div>
+  <div class="board" id="score"><div class="l">Scoreboard</div><table><tbody></tbody></table></div>
+  <div class="board" id="party"><div class="l"></div><table><tbody></tbody></table></div>
+  <div class="board" id="rank"><div class="l"></div><table><tbody></tbody></table><button type="button">Show all</button></div>
+</div>
+<div id="edge" role="separator" aria-orientation="vertical" aria-label="Drag to resize the panel" tabindex="0"></div>
 </div>
 </div>
 
@@ -211,6 +225,8 @@ var SNAPS = [0.25, 0.5, 0.85];   // phone map heights a tap steps through, as a 
 var MAP_MIN = 0.15, MAP_MAX = 0.9;  // drag limits, same units
 var TAP_PX = 6;           // pointer moves less than this = a tap
 var RANK_TOP = 5;         // leaders listed before "Show all"
+var PHONE_PX = 700;       // phone layout at or below this width (matches the CSS)
+var SIDE_MIN = 280, SIDE_MAX = 720, SECTION_MIN = 80;   // panel resize limits, px
 
 var C = {country:0, polygon:1, lat:2, lon:3, start:4, end:5, target:6, method:7, aim:8, evidence:9,
          deaths:10, range:11, dnote:12, after:13, anote:14, summary:15, cited:16, source:17, url:18,
@@ -223,7 +239,7 @@ var POWERS = [
   {k:'USSR', name:'USSR / Russia', col:'#9b1c24', leader:'leader', parties:false},
   {k:'UK', name:'Britain', col:'#1b7f5a', leader:'prime minister', parties:true},
   {k:'France', name:'France', col:'#c98a00', leader:'head of government', parties:true},
-  {k:'Germany', name:'Germany', col:'#4a4a52', leader:'chancellor', parties:false}];
+  {k:'Germany', name:'Germany', col:'#8a8a99', leader:'chancellor', parties:false}];
 var POWER = {};
 POWERS.forEach(function(p){ POWER[p.k] = p; });
 
@@ -300,10 +316,16 @@ var RES0 = 80000;                                        // metres per pixel at 
 var crs = new L.Proj.CRS('EPSG:8857', '+proj=eqearth +lon_0=0 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs', {
   resolutions:[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(function(z){ return RES0 / Math.pow(2, z); }),
   bounds:L.bounds([-EQ_EARTH_X, -EQ_EARTH_Y], [EQ_EARTH_X, EQ_EARTH_Y])});
-var map = L.map('map', {crs:crs, minZoom:0, maxZoom:9, zoomSnap:0.25, maxBoundsViscosity:0.8,
-  maxBounds:[[-89, -179.9], [89, 179.9]]});
-// Open on the inhabited world, Antarctica left out.
-map.fitBounds([[-56, -170], [80, 180]]);
+var map = L.map('map', {crs:crs, minZoom:0, maxZoom:9, zoomSnap:0.25});
+map.zoomControl.setPosition('topright');
+// Open on the inhabited world, Antarctica left out, beside the left panel.
+var WORLD = [[-56, -170], [80, 180]];
+function fitWorld(){
+  var side = document.getElementById('side');
+  var left = window.innerWidth > PHONE_PX ? side.offsetWidth + 20 : 0;
+  map.fitBounds(WORLD, {paddingTopLeft:[left, 0]});
+}
+fitWorld();
 map.attributionControl.addAttribution('Borders: Natural Earth via world-atlas · Equal Earth projection');
 
 // Panes: ocean and land, country fills, then case points, death counts on top.
@@ -492,7 +514,8 @@ function board(id, title, rows, col, top){
   box.querySelector('tbody').innerHTML = '<tr class="lbl"><td></td><td></td><td class="num">tries</td><td class="num">won</td><td class="num">dead</td></tr>'
     + rows.map(function(g, i){
       var c = col(g.name);
-      return '<tr' + (top && i >= top ? ' class="more"' : '') + '><td style="color:' + c + '">' + (i + 1) + '. ' + esc(g.label || g.name) + '</td>'
+      // Names blend toward the text color so dark reds and blues stay readable on a dark panel.
+      return '<tr' + (top && i >= top ? ' class="more"' : '') + '><td style="color:color-mix(in srgb,' + c + ' 65%,var(--fg))">' + (i + 1) + '. ' + esc(g.label || g.name) + '</td>'
         + '<td class="bar"><i style="width:' + (g.n / max * 100) + '%;background:' + c + '"></i></td>'
         + '<td class="num">' + g.n + '</td><td class="num">' + g.won + '</td><td class="num">' + (g.dead ? approx(g.dead) : '0') + '</td></tr>';
     }).join('');
@@ -698,6 +721,51 @@ function pick(e){
 svg.addEventListener('pointerdown', function(e){ svg.setPointerCapture(e.pointerId); pick(e);
   svg.onpointermove = pick; svg.onpointerup = function(){ svg.onpointermove = null; }; });
 if(window.ResizeObserver){ new ResizeObserver(drawChart).observe(svg); }
+
+// --- Side panel resizing (desktop) ----------------------------------
+//
+//   +--------+
+//   | title  |  height = --topH
+//   +==split=+  <- drag up/down
+//   | tally  |  the rest; both scroll
+//   +--------+
+//            ^ edge: drag left/right, width = --sideW
+
+function dragger(handle, onMove){
+  handle.addEventListener('pointerdown', function(e){
+    handle.setPointerCapture(e.pointerId);
+    var start = {x:e.clientX, y:e.clientY};
+    onMove(null, start);
+    handle.onpointermove = function(ev){ onMove(ev, start); };
+    handle.onpointerup = function(){ handle.onpointermove = null; };
+  });
+}
+
+var side = $('side'), root = document.documentElement, base = {};
+dragger($('split'), function(e){
+  if(!e){ base.top = $('title').offsetHeight; return; }
+  var room = side.clientHeight - $('split').offsetHeight;
+  var h = Math.max(SECTION_MIN, Math.min(room - SECTION_MIN, base.top + e.clientY - base.y0));
+  root.style.setProperty('--topH', h + 'px');
+});
+dragger($('edge'), function(e){
+  if(!e){ base.w = side.offsetWidth; return; }
+  var w = Math.max(SIDE_MIN, Math.min(Math.min(SIDE_MAX, window.innerWidth - 300), base.w + e.clientX - base.x0));
+  root.style.setProperty('--sideW', w + 'px');
+});
+// Record where each drag began.
+['split', 'edge'].forEach(function(id){
+  $(id).addEventListener('pointerdown', function(e){ base.x0 = e.clientX; base.y0 = e.clientY; }, true);
+});
+// Keyboard: arrows nudge the divider and the edge by 20px.
+$('split').addEventListener('keydown', function(e){
+  var d = e.key === 'ArrowDown' ? 20 : e.key === 'ArrowUp' ? -20 : 0;
+  if(d){ e.preventDefault(); root.style.setProperty('--topH', Math.max(SECTION_MIN, $('title').offsetHeight + d) + 'px'); }
+});
+$('edge').addEventListener('keydown', function(e){
+  var d = e.key === 'ArrowRight' ? 20 : e.key === 'ArrowLeft' ? -20 : 0;
+  if(d){ e.preventDefault(); root.style.setProperty('--sideW', Math.max(SIDE_MIN, Math.min(SIDE_MAX, side.offsetWidth + d)) + 'px'); }
+});
 
 // --- Phone grab bar -------------------------------------------------
 //
