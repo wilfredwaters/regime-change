@@ -823,8 +823,9 @@ if(window.ResizeObserver){ new ResizeObserver(drawChart).observe(svg); }
 //   setYear --> centerOn(year) --> spin transition --> renderGlobe()
 
 var SPIN_MS = 700;            // turn to a new case (capped by the play speed)
-var NO_SPIN_DEG = 90;         // no turn if the case is within a quarter of the globe (90° of
-                              // longitude) either side of the current centre: avoids jitter
+var NO_SPIN_DEG = 45;         // no turn if the case is within 45° of the centre, in any
+                              // direction: the inner half (by area) of the visible disc.
+                              // Outside it, the globe turns to centre on the case.
 var GLOBE_ZOOM = [1, 6];      // wheel zoom limits
 var G = {rot:[-20, -15, 0], k:1, ready:false, feats:{}, spinning:null};
 
@@ -933,9 +934,10 @@ function centerOn(Y){
   var fresh = cases.filter(function(c){ return shown(c) && c.r[C.start] === Y; });
   if(!fresh.length){ return; }
   fresh.sort(function(a, b){ return ((b.r[C.deaths] || 0) + (b.r[C.after] || 0)) - ((a.r[C.deaths] || 0) + (a.r[C.after] || 0)); });
-  var lon = fresh[0].r[C.lon], gap = Math.abs(((lon + G.rot[0]) % 360 + 540) % 360 - 180);
+  var lon = fresh[0].r[C.lon], lat = fresh[0].r[C.lat];
+  var gap = d3.geoDistance([lon, lat], [-G.rot[0], -G.rot[1]]) * 180 / Math.PI;
   if(gap <= NO_SPIN_DEG){ return; }
-  spinTo([-lon, -fresh[0].r[C.lat], 0]);
+  spinTo([-lon, -lat, 0]);
 }
 
 function spinTo(target){
