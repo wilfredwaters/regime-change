@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/proj4@2.15.0/dist/proj4.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/proj4leaflet@1.0.2/src/proj4leaflet.js"></script>
 <script src="data.js"></script>
 <style>
 :root{
@@ -17,7 +19,7 @@
   --panelH:190px; --mapH:50svh;
 }
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.45 -apple-system,"Segoe UI",Arial,sans-serif}
-#map{position:absolute;top:0;left:0;right:0;bottom:var(--panelH);background:#e8e8e8}
+#map{position:absolute;top:0;left:0;right:0;bottom:var(--panelH);background:#fff}
 #grab{display:none}
 #panel{position:absolute;left:0;right:0;bottom:0;height:var(--panelH);background:var(--panel);border-top:1px solid var(--line);display:flex;flex-direction:column;padding:6px 16px 8px;box-sizing:border-box}
 #row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -89,7 +91,7 @@ a{color:#1a5fb4}
    from 15% to 90%; it stays where you let go. A tap steps 25/50/85%. */
 @media (max-width:700px){
   html,body{height:100%;overflow:hidden}
-  #powers{position:static;flex:none;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;padding:6px 8px;background:var(--bg);border-bottom:1px solid var(--line)}
+  #powers{position:static;flex:none;flex-wrap:wrap;justify-content:flex-start;padding:6px 8px;background:var(--bg);border-bottom:1px solid var(--line);pointer-events:auto}
   #powers button,#powers .mode{flex:none;box-shadow:none}
   body{display:flex;flex-direction:column;height:100svh}
   #map{position:relative;inset:auto;flex:none;height:var(--mapH)}
@@ -191,7 +193,7 @@ a{color:#1a5fb4}
   <p>Each case is credited to the head of government when it began: the US president, the British prime minister, the Soviet or Russian leader, the French head of government (the president from 1959) and the German chancellor. So the Bay of Pigs counts for Kennedy, though Eisenhower planned it, and Georgia 2008 for Medvedev, though Putin was prime minister. Someone who took over late in a year counts from the next. Trump's two terms count as one. Parties are shown for the US, Britain and France; the USSR and Nazi Germany were one-party states. "Won" counts cases where the target was removed; "dead" adds both death figures.</p>
   <h3>Chart</h3>
   <p>Above the line: attempts under way each year, by power in Compare and overt (dark) or covert (light) in One power. Below: deaths in the attempts, spread over the years each one lasted. For the US alone, a thin band marks the party in the White House.</p>
-  <p>Base map: Esri World Light Gray Canvas. Borders: Natural Earth via world-atlas.</p>
+  <p>Projection: Equal Earth, the equal-area world map endorsed by the UN General Assembly in September 2026, so countries keep their true relative size. Borders: Natural Earth via world-atlas.</p>
   <p><button id="closeAbout">Close</button></p>
 </div></div>
 
@@ -289,11 +291,24 @@ function firstOfToll(c, seen){
 
 // --- Map ------------------------------------------------------------
 
-var map = L.map('map', {worldCopyJump:true, minZoom:1, zoomSnap:0.25}).setView([10, 25], 2);
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {maxZoom:10,
-  attribution:'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'}).addTo(map);
+// Equal Earth projection (EPSG:8857), the equal-area world map the UN
+// General Assembly endorsed in 2026: country sizes are true, unlike Web
+// Mercator. Base tiles only come in Mercator, so the base map is drawn
+// from the same Natural Earth borders as the fills.
+var EQ_EARTH_X = 17243959.06, EQ_EARTH_Y = 8392927.6;   // projected half-width and half-height, metres
+var RES0 = 80000;                                        // metres per pixel at zoom 0 (whole world fits a phone)
+var crs = new L.Proj.CRS('EPSG:8857', '+proj=eqearth +lon_0=0 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs', {
+  resolutions:[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(function(z){ return RES0 / Math.pow(2, z); }),
+  bounds:L.bounds([-EQ_EARTH_X, -EQ_EARTH_Y], [EQ_EARTH_X, EQ_EARTH_Y])});
+var map = L.map('map', {crs:crs, minZoom:0, maxZoom:9, zoomSnap:0.25, maxBoundsViscosity:0.8,
+  maxBounds:[[-89, -179.9], [89, 179.9]]});
+// Open on the inhabited world, Antarctica left out.
+map.fitBounds([[-56, -170], [80, 180]]);
+map.attributionControl.addAttribution('Borders: Natural Earth via world-atlas · Equal Earth projection');
 
-// Panes: country fills, then case points, then death counts on top.
+// Panes: ocean and land, country fills, then case points, death counts on top.
+map.createPane('base').style.zIndex = 200;
+map.getPane('base').style.pointerEvents = 'none';
 map.createPane('fills').style.zIndex = 350;
 map.createPane('halos').style.zIndex = 650;
 map.getPane('halos').style.pointerEvents = 'none';
@@ -335,7 +350,9 @@ function haloHtml(c){
 fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json').then(function(r){ return r.json(); }).then(function(topo){
   var want = {};
   cases.forEach(function(c){ if(c.r[C.polygon]){ want[c.r[C.polygon]] = true; } });
-  topojson.feature(topo, topo.objects.countries).features.forEach(function(f){
+  var land = topojson.feature(topo, topo.objects.countries);
+  drawBase(land);
+  land.features.forEach(function(f){
     var name = f.properties.name;
     if(!want[name]){ return; }
     fills[name] = L.geoJson(f, {pane:'fills', style:{opacity:0, fillOpacity:0}})
@@ -344,6 +361,18 @@ fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json').then(
   });
   setYear(year);
 });
+
+// Ocean: the projection's outline, a lat/lon box with densified edges so
+// the curved sides of Equal Earth come out smooth. Land: every country.
+function drawBase(land){
+  var ring = [], STEP = 2;
+  for(var lat = -90; lat <= 90; lat += STEP){ ring.push([-180, lat]); }
+  for(var lat2 = 90; lat2 >= -90; lat2 -= STEP){ ring.push([180, lat2]); }
+  ring.push(ring[0]);
+  var base = {interactive:false, pane:'base'};
+  L.geoJson({type:'Polygon', coordinates:[ring]}, Object.assign({style:{stroke:false, fillColor:'#eef1f5', fillOpacity:1}}, base)).addTo(map);
+  L.geoJson(land, Object.assign({style:{color:'#ffffff', weight:0.6, fillColor:'#d9d9dc', fillOpacity:1}}, base)).addTo(map);
+}
 
 // Compare: the power with the most attempts here so far (ties go to the
 // latest). One power: the latest case's outcome. Strong while under way.
