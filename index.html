@@ -237,7 +237,8 @@ a{color:#1a5fb4}
 //     One power: dots and fills by outcome, leaders, parties, chart overt/covert
 (function(){
 var YEAR_MIN = 1890, YEAR_MAX = 2026, START = 1893;
-var PLAY_MS = 450;        // per year while playing
+var PLAY_MS = 450;        // per year while playing (flat map)
+var PLAY_MS_GLOBE = 1200; // per year while playing on the globe, so each turn can finish
 var HALO_YEARS = 4;       // years a death count stays on the map, fading
 var SNAPS = [0.25, 0.5, 0.85];   // phone map heights a tap steps through, as a share of the screen
 var MAP_MIN = 0.15, MAP_MAX = 0.9;  // drag limits, same units
@@ -677,7 +678,7 @@ function play(){
   timer = setInterval(function(){
     if(year >= YEAR_MAX){ stop(); return; }
     setYear(year + 1);
-  }, PLAY_MS);
+  }, view === VIEW.globe ? PLAY_MS_GLOBE : PLAY_MS);
 }
 
 function stop(){
@@ -839,7 +840,8 @@ if(window.ResizeObserver){ new ResizeObserver(drawChart).observe(svg); }
 //
 //   setYear --> centerOn(year) --> spin transition --> renderGlobe()
 
-var SPIN_MS = 700;            // turn to a new case (capped by the play speed)
+var SPIN_MS = 1000;           // turn to a new case (capped by the play speed)
+var SPREAD_DEG = 90;          // cases further apart than this are on "opposite sides"
 var NO_SPIN_DEG = 45;         // no turn while every new case is within 45° of the centre, in
                               // any direction: the inner half (by area) of the visible disc.
                               // Otherwise the globe turns to the middle of the year's cases.
@@ -954,7 +956,14 @@ function centerOn(Y){
   var here = [-G.rot[0], -G.rot[1]];
   var far = fresh.some(function(c){ return d3.geoDistance([c.r[C.lon], c.r[C.lat]], here) * 180 / Math.PI > NO_SPIN_DEG; });
   if(!far){ return; }
-  var mid = d3.geoCentroid({type:'MultiPoint', coordinates:fresh.map(function(c){ return [c.r[C.lon], c.r[C.lat]]; })});
+  // Cases on opposite sides: their middle may be empty ocean, so face the
+  // deadliest instead. Otherwise face the middle of them all.
+  var pts = fresh.map(function(c){ return [c.r[C.lon], c.r[C.lat]]; });
+  var spread = pts.some(function(a){ return pts.some(function(b){ return d3.geoDistance(a, b) * 180 / Math.PI > SPREAD_DEG; }); });
+  var toll = function(c){ return (c.r[C.deaths] || 0) + (c.r[C.after] || 0); };
+  var mid = spread
+    ? pts[fresh.indexOf(fresh.slice().sort(function(a, b){ return toll(b) - toll(a); })[0])]
+    : d3.geoCentroid({type:'MultiPoint', coordinates:pts});
   spinTo([-mid[0], -mid[1], 0]);
 }
 
@@ -964,7 +973,7 @@ function spinTo(target){
   if(target[0] - from[0] > 180){ from[0] += 360; }
   if(from[0] - target[0] > 180){ from[0] -= 360; }
   turn = d3.interpolate(from, target);
-  gSvg.interrupt().transition().duration(Math.min(SPIN_MS, PLAY_MS * 0.9)).ease(d3.easeCubicInOut)
+  gSvg.interrupt().transition().duration(Math.min(SPIN_MS, PLAY_MS_GLOBE * 0.9)).ease(d3.easeCubicInOut)
     .tween('spin', function(){ return function(t){ G.rot = turn(t); renderGlobe(); }; });
 }
 
@@ -998,12 +1007,15 @@ function gTip(e, name){
 gSvg.on('click', function(e){ if(e.target.tagName === 'svg' || e.target === gSphere.node()){ gTipEl.hidden = true; } });
 
 function setViewMode(v){
+  var playing = !!timer;
+  if(playing){ stop(); }
   view = v;
   gEl.hidden = v !== VIEW.globe;
   $('map').classList.toggle('globe-on', v === VIEW.globe);
   gTipEl.hidden = true;
   map.closePopup();
   if(v === VIEW.globe){ loadGlobe(); centerOn(year); renderGlobe(); }
+  if(playing){ play(); }
 }
 if(window.ResizeObserver){ new ResizeObserver(function(){ renderGlobe(); }).observe(gEl); }
 
