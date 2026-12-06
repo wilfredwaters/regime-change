@@ -232,7 +232,7 @@ function covert(c){ return c.r[C.method] === 'covert'; }
 
 // --- Map ------------------------------------------------------------
 
-var map = L.map('map', {worldCopyJump:true, minZoom:1, zoomSnap:0.25}).setView([18, -30], 2);
+var map = L.map('map', {worldCopyJump:true, minZoom:1, zoomSnap:0.25}).setView([10, 25], 2);
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {maxZoom:10,
   attribution:'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'}).addTo(map);
 
