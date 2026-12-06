@@ -32,6 +32,7 @@ a{color:#1a5fb4}
 #title h1{font:700 17px/1.2 Georgia,serif;margin:0 0 2px}
 #title .sub{font-size:12px;color:var(--muted);margin:0 0 6px}
 .key{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;font-size:12px;align-items:center;margin:4px 0}
+.key[hidden],.board[hidden]{display:none}
 .sw{width:14px;height:10px;border-radius:2px;display:inline-block;box-sizing:border-box}
 #title .ctl{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 /* Running death toll, top right: grows as cases start. */
@@ -40,32 +41,33 @@ a{color:#1a5fb4}
 #tally .n2{font:700 18px/1.1 Georgia,serif;color:var(--muted)}
 #tally .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 #tally .att{font-size:12px;margin-top:6px}
-/* Power selector: one chip per power, colored as in the chart; "All" resets. */
-#powers{position:absolute;top:10px;left:496px;right:290px;z-index:600;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;pointer-events:none}
+/* Top bar: mode switch, then one chip per power in its chart color.
+   Compare mode: chips toggle. One-power mode: chips pick one. */
+#powers{position:absolute;top:10px;left:496px;right:290px;z-index:600;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px;pointer-events:none}
 #powers button{pointer-events:auto;font:600 12px sans-serif;padding:4px 8px;border-radius:16px;border:2px solid var(--pc);background:var(--panel);color:var(--fg);box-shadow:0 1px 4px rgba(0,0,0,.15)}
 #powers button[aria-pressed="true"]{background:var(--pc);color:#fff}
 #powers button small{font-weight:400;opacity:.85}
+#powers .mode{display:inline-flex;pointer-events:auto;margin-right:6px;border-radius:16px;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+#powers .mode button{--pc:#777;box-shadow:none;border-radius:0}
+#powers .mode button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+#powers .mode button:first-child{border-radius:16px 0 0 16px}
+#powers .mode button:last-child{border-radius:0 16px 16px 0;border-left:0}
 @media (max-width:1100px) and (min-width:701px){
   #powers{top:auto;bottom:calc(var(--panelH) + 10px);left:10px;right:10px}
 }
 .case .by{font-weight:600}
-/* Party counter: one split bar, Republican left, Democratic right. */
-#party{margin-top:8px;border-top:1px solid var(--line);padding-top:6px;text-align:left;font-size:12px}
-#party .pr{display:flex;justify-content:space-between;gap:10px}
-#party .pr span{font-variant-numeric:tabular-nums}
-#party .pbar{display:flex;height:8px;margin:3px 0;border-radius:3px;overflow:hidden;background:var(--line)}
-#party .pbar i{display:block;height:100%;transition:width .3s}
-/* President ranking: attempts begun in each term, to the current year. */
-#rank{margin-top:8px;border-top:1px solid var(--line);padding-top:6px;text-align:left;font-size:12px}
-#rank .l{margin-bottom:3px}
-#rank table{border-collapse:collapse;width:100%}
-#rank td{padding:1px 4px 1px 0;white-space:nowrap}
-#rank td.num{text-align:right;font-variant-numeric:tabular-nums}
-#rank td.bar{width:60px}
-#rank td.bar i{display:block;height:7px;border-radius:2px;background:var(--achieved)}
-#rank tr.more{display:none}
-#rank.all tr.more{display:table-row}
-#rank button{margin-top:4px;font-size:11px;padding:2px 6px}
+/* Ranked tables: power scoreboard (compare), leaders and parties (one power). */
+.board{margin-top:8px;border-top:1px solid var(--line);padding-top:6px;text-align:left;font-size:12px}
+.board .l{margin-bottom:3px}
+.board table{border-collapse:collapse;width:100%}
+.board td{padding:1px 4px 1px 0;white-space:nowrap}
+.board td.num{text-align:right;font-variant-numeric:tabular-nums}
+.board td.bar{width:60px}
+.board td.bar i{display:block;height:7px;border-radius:2px}
+.board tr.more{display:none}
+.board.all tr.more{display:table-row}
+.board button{margin-top:4px;font-size:11px;padding:2px 6px}
+#score td:first-child{font-weight:600}
 /* Haloed death counts that appear on the map as each case starts. */
 .halo{pointer-events:none}
 .halo span{position:absolute;transform:translate(-50%,-115%);white-space:nowrap;text-align:center;transition:opacity .4s;
@@ -88,7 +90,7 @@ a{color:#1a5fb4}
 @media (max-width:700px){
   html,body{height:100%;overflow:hidden}
   #powers{position:static;flex:none;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;padding:6px 8px;background:var(--bg);border-bottom:1px solid var(--line)}
-  #powers button{flex:none;box-shadow:none}
+  #powers button,#powers .mode{flex:none;box-shadow:none}
   body{display:flex;flex-direction:column;height:100svh}
   #map{position:relative;inset:auto;flex:none;height:var(--mapH)}
   #grab{display:flex;flex:none;justify-content:center;align-items:center;height:22px;width:100%;padding:0;border:0;border-top:1px solid var(--line);border-radius:0;background:var(--bg);touch-action:none;cursor:row-resize}
@@ -99,7 +101,7 @@ a{color:#1a5fb4}
   #count{font-size:12px;line-height:1.3}
   #tally{position:static;border:0;border-radius:0;box-shadow:none;text-align:left;padding:10px 16px 0;display:flex;gap:18px;align-items:baseline;flex-wrap:wrap}
   #title{position:static;width:auto;border:0;border-radius:0;box-shadow:none;padding:10px 16px 24px}
-  #usOnly{flex-basis:100%}
+  .board{flex-basis:100%}
   .halo span{font-size:18px}
   .halo small{font-size:11px}
   #play,#aboutBtn,#grab{min-height:36px}
@@ -131,31 +133,26 @@ a{color:#1a5fb4}
   <div><div class="l">Killed in the attempts</div><div class="n" id="tDead">0</div></div>
   <div><div class="l">Killed under installed regimes</div><div class="n2" id="tAfter">0</div></div>
   <div class="att" id="tAtt"></div>
-  <div id="usOnly">
-  <div id="party">
-    <div class="l">US attempts begun, by party</div>
-    <div class="pr"><b style="color:#c8423b">Republican</b><span id="pR"></span></div>
-    <div class="pbar"><i id="pbR" style="background:#c8423b"></i><i id="pbD" style="background:#2f6fbf"></i></div>
-    <div class="pr"><b style="color:#2f6fbf">Democratic</b><span id="pD"></span></div>
-  </div>
-  <div id="rank">
-    <div class="l">Attempts begun, by president</div>
-    <table><tbody id="rankRows"></tbody></table>
-    <button id="rankMore" type="button">Show all</button>
-  </div>
-  </div>
+  <div class="board" id="score"><div class="l">Scoreboard</div><table><tbody></tbody></table></div>
+  <div class="board" id="party"><div class="l"></div><table><tbody></tbody></table></div>
+  <div class="board" id="rank"><div class="l"></div><table><tbody></tbody></table><button type="button">Show all</button></div>
 </div>
 
 <div id="title">
   <h1>Regime Change by Five Powers, 1893–2026</h1>
-  <p class="sub">Attempts by the US, USSR/Russia, Britain, France and Germany to remove foreign governments. Pick powers above the map.</p>
-  <div class="key">
+  <p class="sub">Attempts by the US, USSR/Russia, Britain, France and Germany to remove foreign governments. Compare them, or pick one power for its leaders.</p>
+  <div class="key" id="keyOne">
     <i class="sw" style="background:var(--achieved)"></i><span>Got its way</span>
     <i class="sw" style="background:var(--partial)"></i><span>Leader removed, regime stayed</span>
     <i class="sw" style="background:var(--failed)"></i><span>Failed</span>
     <i class="sw" style="background:var(--ongoing)"></i><span>Under way</span>
     <i class="sw" style="border:2px solid #555"></i><span>Overt: invasion or open force</span>
     <i class="sw" style="border:2px dashed #555"></i><span>Covert: agents, coups, money</span>
+  </div>
+  <div class="key" id="keyCompare">
+    <i class="sw" style="background:#555;border-radius:50%;width:11px;height:11px"></i><span>Got its way (solid dot)</span>
+    <i class="sw" style="border:2px solid #555;border-radius:50%;width:11px;height:11px"></i><span>Failed (hollow dot)</span>
+    <i class="sw" style="background:#999;opacity:.6"></i><span>Country shaded by the power that tried most there</span>
   </div>
   <div class="ctl">
     <select id="fCase" aria-label="Which cases">
@@ -171,12 +168,14 @@ a{color:#1a5fb4}
 
 <div id="about" role="dialog" aria-modal="true" aria-labelledby="aboutH"><div class="box">
   <h2 id="aboutH">About this map</h2>
-  <p>Each mark is one attempt by a foreign power to remove a government: by invasion, coup, assassination, armed proxies or rigged elections. Five powers are covered: the United States, the USSR and Russia, Britain, France and Germany. Use the buttons above the map to show any of them, or all five. The fill shows whether the power got its way; a dashed outline means the attempt was covert. Hover over a country, or tap it, for its cases and who was behind them.</p>
+  <p>Each mark is one attempt by a foreign power to remove a government: by invasion, coup, assassination, armed proxies or rigged elections. Five powers are covered: the United States, the USSR and Russia, Britain, France and Germany. Hover over a country, or tap it, for its cases and who was behind them.</p>
+  <p><b>Compare</b> (the default) colors each case by the power behind it: a solid dot got its way, a hollow one failed. Each target country is shaded in the color of the power that tried most often there. The scoreboard ranks the powers. Toggle powers on and off with the buttons.</p>
+  <p><b>One power</b> shows a single power in detail: the fill shows whether it got its way, a dashed outline means the attempt was covert, and the panels rank its leaders and, where there were rival parties, its parties.</p>
   <p>When a case starts, its death toll appears on the map. The large red figure counts the dead in the attempt itself, on all sides. The smaller figure underneath counts those killed under the regime it put in place, where a commission or study has counted them. The panel at the top right keeps the running totals.</p>
   <h3>What the numbers are not</h3>
   <ul>
     <li>They are not deaths caused by the power alone. A coup's toll includes everyone killed in it.</li>
-    <li>A case run by two powers together, such as Iran 1953 (US and Britain), is one case and counts once. The US and Soviet cases in Afghanistan from 1979 are two cases in one war, and its dead are counted once.</li>
+    <li>A case run by two powers together, such as Iran 1953 (US and Britain), is one case and counts once. The US and Soviet cases in Afghanistan from 1979 are two cases in one war, and its dead are counted once. On the scoreboard, though, a shared case counts for each power involved, dead included: Britain's total includes Iraq 2003 and Afghanistan 2001 in full.</li>
     <li>They are best estimates with wide ranges, shown in each popup. A blank means no figure we could stand behind. That's why the Syrian, Angolan and Russian civil wars, where the outside power's role was one of many, add nothing.</li>
     <li>Deaths under installed regimes are counted in the year of the overthrow, not as they happened.</li>
   </ul>
@@ -188,10 +187,10 @@ a{color:#1a5fb4}
     <li>The other four powers: cases from 1900, each linked to its own Wikipedia article. They were picked as the most frequent imposers of regime change after the US, following Alexander Downes's ranking in <i>Catastrophic Success</i> (2021).</li>
     <li>Out, for every power: conquest of enemy states in the two world wars, and troops sent to prop up a government rather than topple one (for the US: Greece 1947, Honduras 1907–25, Nicaragua 1912–33). In: puppet governments, coups and the overthrow of neutral governments in wartime, such as Iran 1941 and Hungary 1944. That's why Germany's cases mostly fall before 1940.</li>
   </ul>
-  <h3>Presidents</h3>
-  <p>The president and party panels count US cases only, and hide when the US isn't selected. Each case is credited to the president in office when it began, so the Bay of Pigs counts for Kennedy, though Eisenhower planned it. A president who took over late in a year starts counting the next year: Kennedy keeps 1963. Trump's two terms count as one. The party counter adds up the same cases by the president's party. "Won" counts cases where the target was removed; "dead" adds both death figures.</p>
+  <h3>Leaders and parties</h3>
+  <p>Each case is credited to the head of government when it began: the US president, the British prime minister, the Soviet or Russian leader, the French head of government (the president from 1959) and the German chancellor. So the Bay of Pigs counts for Kennedy, though Eisenhower planned it, and Georgia 2008 for Medvedev, though Putin was prime minister. Someone who took over late in a year counts from the next. Trump's two terms count as one. Parties are shown for the US, Britain and France; the USSR and Nazi Germany were one-party states. "Won" counts cases where the target was removed; "dead" adds both death figures.</p>
   <h3>Chart</h3>
-  <p>Above the line: attempts under way each year, colored by power as on the buttons. Below: deaths in the attempts, spread over the years each one lasted. The thin band, shown when the US is selected, marks the party in the White House.</p>
+  <p>Above the line: attempts under way each year, by power in Compare and overt (dark) or covert (light) in One power. Below: deaths in the attempts, spread over the years each one lasted. For the US alone, a thin band marks the party in the White House.</p>
   <p>Base map: Esri World Light Gray Canvas. Borders: Natural Earth via world-atlas.</p>
   <p><button id="closeAbout">Close</button></p>
 </div></div>
@@ -199,9 +198,9 @@ a{color:#1a5fb4}
 <script>
 // Regime change by five powers over time. Data: data.js (tools/build.py).
 //
-//   cases (data.js) --> filter --> year Y --> country fills, points,
-//                                            haloed death counts,
-//                                            tally, chart cursor
+//   cases --> powers selected + case filter --> year Y -->
+//     Compare:   dots and fills by power, scoreboard, chart by power
+//     One power: dots and fills by outcome, leaders, parties, chart overt/covert
 (function(){
 var YEAR_MIN = 1890, YEAR_MAX = 2026, START = 1893;
 var PLAY_MS = 450;        // per year while playing
@@ -209,22 +208,34 @@ var HALO_YEARS = 4;       // years a death count stays on the map, fading
 var SNAPS = [0.25, 0.5, 0.85];   // phone map heights a tap steps through, as a share of the screen
 var MAP_MIN = 0.15, MAP_MAX = 0.9;  // drag limits, same units
 var TAP_PX = 6;           // pointer moves less than this = a tap
+var RANK_TOP = 5;         // leaders listed before "Show all"
 
 var C = {country:0, polygon:1, lat:2, lon:3, start:4, end:5, target:6, method:7, aim:8, evidence:9,
-         deaths:10, range:11, dnote:12, after:13, anote:14, summary:15, cited:16, source:17, url:18, pres:19, party:20, actors:21, toll:22};
-// The five powers, in selector order, with chart colors.
-var POWERS = [{k:'US', name:'United States', col:'#2b5ea7'}, {k:'USSR', name:'USSR / Russia', col:'#9b1c24'},
-  {k:'UK', name:'Britain', col:'#1b7f5a'}, {k:'France', name:'France', col:'#c98a00'}, {k:'Germany', name:'Germany', col:'#4a4a52'}];
+         deaths:10, range:11, dnote:12, after:13, anote:14, summary:15, cited:16, source:17, url:18,
+         leaders:19, actors:20, toll:21};
+
+// The five powers, in selector order. `leader` names the head of government
+// counted in One-power mode; `parties` is false for one-party states.
+var POWERS = [
+  {k:'US', name:'United States', col:'#2b5ea7', leader:'president', parties:true},
+  {k:'USSR', name:'USSR / Russia', col:'#9b1c24', leader:'leader', parties:false},
+  {k:'UK', name:'Britain', col:'#1b7f5a', leader:'prime minister', parties:true},
+  {k:'France', name:'France', col:'#c98a00', leader:'head of government', parties:true},
+  {k:'Germany', name:'Germany', col:'#4a4a52', leader:'chancellor', parties:false}];
 var POWER = {};
 POWERS.forEach(function(p){ POWER[p.k] = p; });
-var RANK_TOP = 5;         // presidents listed before "Show all"
+
+var PARTY_COL = {Republican:'#c8423b', Democratic:'#2f6fbf', Conservative:'#0087dc', Labour:'#e4003b', Liberal:'#faa61a',
+  Gaullist:'#1d3f8f', Socialist:'#e75480', 'SFIO (Socialist)':'#e75480', UDF:'#6fa8dc', Radical:'#f0a030',
+  CNIP:'#4f6d9a', 'Independent republican':'#8a8a8a', Renaissance:'#ffcc00'};
+
 var AIM_TEXT = {achieved:'Got its way', partial:'Leader removed, regime stayed', failed:'Failed', ongoing:'Under way'};
 var METHOD_TEXT = {overt:'Overt', covert:'Covert', both:'Overt and covert'};
 
 // Party in the White House, for the chart band: [first year, party].
-var PRESIDENTS = [[1889,'R'],[1893,'D'],[1897,'R'],[1913,'D'],[1921,'R'],[1933,'D'],[1953,'R'],[1961,'D'],
-  [1969,'R'],[1977,'D'],[1981,'R'],[1993,'D'],[2001,'R'],[2009,'D'],[2017,'R'],[2021,'D'],[2025,'R']];
-var PARTY_COL = {D:'#2f6fbf', R:'#c8423b'};
+var PRESIDENTS = [[1889,'Republican'],[1893,'Democratic'],[1897,'Republican'],[1913,'Democratic'],[1921,'Republican'],
+  [1933,'Democratic'],[1953,'Republican'],[1961,'Democratic'],[1969,'Republican'],[1977,'Democratic'],[1981,'Republican'],
+  [1993,'Democratic'],[2001,'Republican'],[2009,'Democratic'],[2017,'Republican'],[2021,'Democratic'],[2025,'Republican']];
 
 function getVar(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -239,22 +250,42 @@ function approx(n){
   return '~' + fmt(Math.round(n / step) * step);
 }
 
-var cases = CASES.map(function(r, i){ return {r:r, i:i}; });
-var filt = 'all';
+// --- Selection ------------------------------------------------------
+
+var MODE = {compare:'compare', one:'one'};
+var mode = MODE.compare;
 var sel = {};             // power key -> selected
 POWERS.forEach(function(p){ sel[p.k] = true; });
+var filt = 'all';
 
-function bySelected(c){ return c.r[C.actors].some(function(a){ return sel[a]; }); }
+var cases = CASES.map(function(r, i){ return {r:r, i:i}; });
+
+function selected(){ return POWERS.filter(function(p){ return sel[p.k]; }); }
+function onlyPower(){ return mode === MODE.one ? selected()[0] : null; }
+// The power a case is drawn for: its first actor among those selected.
+function who(c){ return c.r[C.actors].filter(function(a){ return sel[a]; })[0]; }
+
 function shown(c){
-  if(!bySelected(c)){ return false; }
+  if(!who(c)){ return false; }
   if(filt === 'all'){ return true; }
   if(filt === 'documented'){ return c.r[C.evidence] === 'documented'; }
   return c.r[C.cited].split(';').indexOf(filt) >= 0;
 }
 function started(c, Y){ return c.r[C.start] <= Y; }
 function active(c, Y){ return started(c, Y) && (c.r[C.end] == null || Y <= c.r[C.end]); }
+function won(c){ return c.r[C.aim] === 'achieved' || c.r[C.aim] === 'partial'; }
 function aimCol(c){ return getVar('--' + c.r[C.aim]); }
 function covert(c){ return c.r[C.method] === 'covert'; }
+
+// Cases tagged with the same war (US and Soviet Afghanistan) share one
+// death toll: only the first one shown counts it.
+function firstOfToll(c, seen){
+  var k = c.r[C.toll];
+  if(!k){ return true; }
+  if(seen[k]){ return false; }
+  seen[k] = true;
+  return true;
+}
 
 // --- Map ------------------------------------------------------------
 
@@ -292,7 +323,7 @@ cases.forEach(function(c){
 
 function byNames(c){ return c.r[C.actors].map(function(a){ return esc(POWER[a].name); }).join(', '); }
 
-// "220,000" big, "+200,000 under the regime" small, country name under both.
+// "220,000" big, "+200,000 under the regime" small, country and powers under both.
 function haloHtml(c){
   var d = c.r[C.deaths], a = c.r[C.after];
   if(!d && !a){ return ''; }
@@ -314,30 +345,52 @@ fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json').then(
   setYear(year);
 });
 
-// Fill a country by its latest case so far: strong while under way, pale after.
+// Compare: the power with the most attempts here so far (ties go to the
+// latest). One power: the latest case's outcome. Strong while under way.
 function styleFills(Y){
   Object.keys(fills).forEach(function(name){
     var mine = cases.filter(function(c){ return shown(c) && started(c, Y) && c.r[C.polygon] === name; });
     var last = mine[mine.length - 1];
     if(!last){ fills[name].setStyle({opacity:0, fillOpacity:0}); return; }
-    var on = active(last, Y);
-    fills[name].setStyle({color:aimCol(last), fillColor:aimCol(last), weight:on ? 2 : 1,
-      opacity:on ? 0.9 : 0.5, fillOpacity:on ? 0.45 : 0.15, dashArray:covert(last) ? '5 4' : null});
+    var on = mine.some(function(c){ return active(c, Y); });
+    var col = mode === MODE.compare ? POWER[topPower(mine)].col : aimCol(last);
+    fills[name].setStyle({color:col, fillColor:col, weight:on ? 2 : 1, opacity:on ? 0.9 : 0.5,
+      fillOpacity:on ? 0.45 : (mode === MODE.compare ? 0.28 : 0.15),
+      dashArray:mode === MODE.one && covert(last) ? '5 4' : null});
   });
 }
 
+function topPower(list){
+  var n = {}, best = null;
+  list.forEach(function(c){
+    var k = who(c);
+    n[k] = (n[k] || 0) + 1;
+    if(!best || n[k] >= n[best]){ best = k; }
+  });
+  return best;
+}
+
+// Compare: power color, solid if it got its way, hollow if it failed.
+// One power: outcome color, dashed if covert.
 function stylePoints(Y){
   cases.forEach(function(c){
     var m = pointOf[c.i];
     if(!shown(c) || !started(c, Y)){ points.removeLayer(m); return; }
     var on = active(c, Y);
-    m.setStyle({color:aimCol(c), fillColor:aimCol(c), fillOpacity:on ? 0.85 : 0.25, opacity:on ? 1 : 0.5,
-      dashArray:covert(c) ? '3 3' : null});
+    if(mode === MODE.compare){
+      var col = POWER[who(c)].col;
+      m.setStyle({color:col, fillColor:col, opacity:on ? 1 : 0.7, dashArray:null,
+        fillOpacity:won(c) || c.r[C.aim] === 'ongoing' ? (on ? 0.85 : 0.5) : 0.05, weight:won(c) ? 1.5 : 2.5});
+    } else {
+      m.setStyle({color:aimCol(c), fillColor:aimCol(c), fillOpacity:on ? 0.85 : 0.25, opacity:on ? 1 : 0.5,
+        weight:1.5, dashArray:covert(c) ? '3 3' : null});
+    }
     points.addLayer(m);
   });
 }
 
 // Death counts show for HALO_YEARS from the case's start, fading with age.
+// In Compare the label under the number takes the power's color.
 function styleHalos(Y){
   cases.forEach(function(c){
     var h = haloOf[c.i];
@@ -347,7 +400,9 @@ function styleHalos(Y){
     halos.addLayer(h);
     h.setZIndexOffset(-age * 100);
     var el = h.getElement();
-    if(el){ el.firstChild.style.opacity = 1 - age / HALO_YEARS * 0.75; }
+    if(!el){ return; }
+    el.firstChild.style.opacity = 1 - age / HALO_YEARS * 0.75;
+    el.querySelector('em').style.color = mode === MODE.compare ? POWER[who(c)].col : '';
   });
 }
 
@@ -355,59 +410,68 @@ function styleHalos(Y){
 // so moving the mouse across the map doesn't make it jump.
 var hover = L.popup({autoPan:false, maxWidth:320});
 function hoverPopup(ll, name){
-  var html = popup(name);
-  if(html === esc(name)){ return; }
-  hover.setLatLng(ll).setContent(html);
-  if(!map.hasLayer(hover)){ hover.openOn(map); }
-}
-
-function popup(name){
   var mine = cases.filter(function(c){ return shown(c) && started(c, year) && (c.r[C.polygon] || c.r[C.country]) === name; });
-  return mine.map(caseHtml).join('') || esc(name);
+  if(!mine.length){ return; }
+  hover.setLatLng(ll).setContent(mine.map(caseHtml).join(''));
+  if(!map.hasLayer(hover)){ hover.openOn(map); }
 }
 
 function caseHtml(c){
   var r = c.r, when = r[C.start] + (r[C.end] == null ? '–' : r[C.end] !== r[C.start] ? '–' + r[C.end] : '');
   var cite = r[C.cited].split(';').filter(Boolean).map(function(k){ return k === 'K' ? 'Kinzer' : 'Weiner'; }).join(', ');
+  var lead = r[C.actors].map(function(a){ return esc(r[C.leaders][a][0]) + ' (' + a + ')'; }).join(', ');
   return '<div class="case"><b>' + esc(r[C.country]) + ', ' + when + '</b><br>'
-    + '<span class="lbl">By:</span> <span class="by">' + byNames(c) + '</span><br>'
+    + '<span class="lbl">By:</span> <span class="by">' + byNames(c) + '</span> <span class="lbl">under ' + lead + '</span><br>'
     + '<span class="tag" style="background:' + aimCol(c) + '">' + AIM_TEXT[r[C.aim]] + '</span>'
     + '<span class="lbl">' + METHOD_TEXT[r[C.method]] + (r[C.evidence] === 'alleged' ? ' · alleged' : '') + '</span><br>'
     + '<span class="lbl">Target:</span> ' + esc(r[C.target]) + '<br>' + esc(r[C.summary]) + '<br>'
     + '<span class="lbl">Deaths:</span> ' + (r[C.deaths] != null ? approx(r[C.deaths]) : 'no figure')
     + (r[C.range] ? ' (' + esc(r[C.range]) + ')' : '') + (r[C.dnote] ? ' — ' + esc(r[C.dnote]) : '')
     + (r[C.after] ? '<br><span class="lbl">Under the regime:</span> ' + approx(r[C.after]) + ' — ' + esc(r[C.anote]) : '')
+    + (r[C.after] == null && r[C.anote] ? '<br><span class="lbl">Under the regime:</span> ' + esc(r[C.anote]) : '')
     + (cite ? '<br><span class="lbl">Cited by:</span> ' + cite : '')
     + '<br><a href="' + esc(r[C.url]) + '" target="_blank" rel="noopener">' + esc(r[C.source]) + '</a></div>';
 }
 
-// --- Year control ---------------------------------------------------
+// --- Tallies --------------------------------------------------------
 
 var year = START, timer = null;
 
-function tally(Y){
-  var t = {dead:0, after:0, n:0, won:0, live:0}, seen = {};
+// Totals for cases shown and begun by Y. `group` maps a case to the keys it
+// counts under (powers, leaders, parties), for the ranked tables.
+function tally(Y, group){
+  var t = {dead:0, after:0, n:0, won:0, live:0, by:{}}, seen = {};
   cases.forEach(function(c){
     if(!shown(c) || !started(c, Y)){ return; }
-    if(!firstOfToll(c, seen)){ t.n++; return; }
-    t.dead += c.r[C.deaths] || 0;
-    t.after += c.r[C.after] || 0;
-    t.n++;
-    if(c.r[C.aim] === 'achieved' || c.r[C.aim] === 'partial'){ t.won++; }
+    var d = firstOfToll(c, seen) ? (c.r[C.deaths] || 0) : 0, a = c.r[C.after] || 0;
+    t.n++; t.dead += d; t.after += a;
+    if(won(c)){ t.won++; }
     if(active(c, Y)){ t.live++; }
+    (group ? group(c) : []).forEach(function(k){
+      var g = t.by[k] || (t.by[k] = {name:k, n:0, won:0, dead:0});
+      g.n++; g.dead += d + a;
+      if(won(c)){ g.won++; }
+    });
   });
   return t;
 }
 
-// Cases tagged with the same war (US and Soviet Afghanistan) share one
-// death toll: only the first one shown counts it.
-function firstOfToll(c, seen){
-  var k = c.r[C.toll];
-  if(!k){ return true; }
-  if(seen[k]){ return false; }
-  seen[k] = true;
-  return true;
+// A ranked table: name, bar, tries, won, dead. `col` colors a row's name and bar.
+function board(id, title, rows, col, top){
+  var box = $(id), max = rows.length ? rows[0].n : 1;
+  box.querySelector('.l').textContent = title;
+  box.querySelector('tbody').innerHTML = '<tr class="lbl"><td></td><td></td><td class="num">tries</td><td class="num">won</td><td class="num">dead</td></tr>'
+    + rows.map(function(g, i){
+      var c = col(g.name);
+      return '<tr' + (top && i >= top ? ' class="more"' : '') + '><td style="color:' + c + '">' + (i + 1) + '. ' + esc(g.label || g.name) + '</td>'
+        + '<td class="bar"><i style="width:' + (g.n / max * 100) + '%;background:' + c + '"></i></td>'
+        + '<td class="num">' + g.n + '</td><td class="num">' + g.won + '</td><td class="num">' + (g.dead ? approx(g.dead) : '0') + '</td></tr>';
+    }).join('');
+  var more = box.querySelector('button');
+  if(more){ more.hidden = !top || rows.length <= top; }
 }
+
+function ranked(by){ return Object.values(by).sort(function(a, b){ return b.n - a.n || b.won - a.won || b.dead - a.dead; }); }
 
 function setYear(Y){
   year = Math.max(YEAR_MIN, Math.min(YEAR_MAX, Y));
@@ -417,56 +481,35 @@ function setYear(Y){
   stylePoints(year);
   styleHalos(year);
 
-  var t = tally(year);
+  var one = onlyPower();
+  // A shared case (Iran 1953: US and UK) counts once in the totals but
+  // once for each selected power on the scoreboard.
+  var t = tally(year, one ? null : function(c){ return c.r[C.actors].filter(function(a){ return sel[a]; }); });
   $('tDead').textContent = approx(t.dead);
   $('tAfter').textContent = approx(t.after);
   $('tAtt').textContent = t.n + ' attempts · ' + t.won + ' removed their target';
   $('count').textContent = 'By ' + year + ': ' + t.n + ' attempts, ' + t.live + ' under way this year · '
     + approx(t.dead + t.after) + ' dead in all';
-  $('usOnly').hidden = !sel.US;
-  rank(year);
-  party(year);
+
+  $('score').hidden = !!one;
+  $('rank').hidden = !one;
+  $('party').hidden = !one || !one.parties;
+  if(!one){
+    var rows = ranked(t.by);
+    rows.forEach(function(g){ g.label = POWER[g.name].name; });
+    board('score', 'Scoreboard: attempts begun, by power', rows, function(k){ return POWER[k].col; });
+  } else {
+    var lt = tally(year, function(c){ return c.r[C.leaders][one.k] ? [c.r[C.leaders][one.k][0]] : []; });
+    board('rank', 'Attempts begun, by ' + one.leader, ranked(lt.by), function(){ return one.col; }, RANK_TOP);
+    if(one.parties){
+      var pt = tally(year, function(c){ return c.r[C.leaders][one.k] ? [c.r[C.leaders][one.k][1]] : []; });
+      board('party', 'Attempts begun, by party', ranked(pt.by), function(k){ return PARTY_COL[k] || '#888'; });
+    }
+  }
   cursor();
 }
 
-// Presidents by attempts begun in their terms, up to year Y; ties broken
-// by how many removed their target, then by deaths. Bar = attempts.
-function rank(Y){
-  var by = {};
-  cases.forEach(function(c){
-    if(!shown(c) || !started(c, Y) || !c.r[C.pres]){ return; }
-    var p = by[c.r[C.pres]] || (by[c.r[C.pres]] = {name:c.r[C.pres], n:0, won:0, dead:0});
-    p.n++;
-    if(c.r[C.aim] === 'achieved' || c.r[C.aim] === 'partial'){ p.won++; }
-    p.dead += (c.r[C.deaths] || 0) + (c.r[C.after] || 0);
-  });
-  var list = Object.values(by).sort(function(a, b){ return b.n - a.n || b.won - a.won || b.dead - a.dead; });
-  var top = list.length ? list[0].n : 1;
-  $('rankRows').innerHTML = '<tr class="lbl"><td></td><td></td><td class="num">tries</td><td class="num">won</td><td class="num">dead</td></tr>'
-    + list.map(function(p, i){
-      return '<tr' + (i >= RANK_TOP ? ' class="more"' : '') + '><td>' + (i + 1) + '. ' + esc(p.name) + '</td>'
-        + '<td class="bar"><i style="width:' + (p.n / top * 100) + '%"></i></td>'
-        + '<td class="num">' + p.n + '</td><td class="num">' + p.won + '</td><td class="num">' + (p.dead ? approx(p.dead) : '0') + '</td></tr>';
-    }).join('');
-  $('rankMore').hidden = list.length <= RANK_TOP;
-}
-// Republican vs Democratic: attempts begun, targets removed, deaths, to year Y.
-function party(Y){
-  var t = {R:{n:0, won:0, dead:0}, D:{n:0, won:0, dead:0}};
-  cases.forEach(function(c){
-    if(!shown(c) || !started(c, Y) || !c.r[C.party]){ return; }
-    var p = t[c.r[C.party]];
-    p.n++;
-    if(c.r[C.aim] === 'achieved' || c.r[C.aim] === 'partial'){ p.won++; }
-    p.dead += (c.r[C.deaths] || 0) + (c.r[C.after] || 0);
-  });
-  ['R', 'D'].forEach(function(k){
-    $('p' + k).textContent = t[k].n + ' tries · ' + t[k].won + ' won · ' + approx(t[k].dead) + ' dead';
-    $('pb' + k).style.width = (t.R.n + t.D.n ? t[k].n / (t.R.n + t.D.n) * 100 : 0) + '%';
-  });
-}
-
-$('rankMore').onclick = function(){
+$('rank').querySelector('button').onclick = function(){
   var all = $('rank').classList.toggle('all');
   this.textContent = all ? 'Show top ' + RANK_TOP : 'Show all';
 };
@@ -486,23 +529,36 @@ function stop(){
   $('play').innerHTML = '&#9654; Play';
 }
 
-// Chips: click one to toggle it; "All" selects every power.
+// --- Top bar: mode switch and power chips ---------------------------
+
 function drawPowers(){
   var n = {};
   cases.forEach(function(c){ c.r[C.actors].forEach(function(a){ n[a] = (n[a] || 0) + 1; }); });
-  var all = POWERS.every(function(p){ return sel[p.k]; });
-  $('powers').innerHTML = '<button type="button" data-k="all" style="--pc:#666" aria-pressed="' + all + '">All</button>'
+  $('powers').innerHTML = '<span class="mode">'
+    + '<button type="button" data-mode="compare" aria-pressed="' + (mode === MODE.compare) + '">Compare</button>'
+    + '<button type="button" data-mode="one" aria-pressed="' + (mode === MODE.one) + '">One power</button></span>'
     + POWERS.map(function(p){
       return '<button type="button" data-k="' + p.k + '" style="--pc:' + p.col + '" aria-pressed="' + sel[p.k] + '">'
         + esc(p.name) + ' <small>' + n[p.k] + '</small></button>';
     }).join('');
+  $('keyOne').hidden = mode !== MODE.one;
+  $('keyCompare').hidden = mode !== MODE.compare;
 }
+
+// Switching to One power keeps the first selected power (the US by default);
+// back to Compare selects all five.
+function setMode(m){
+  mode = m;
+  var first = selected()[0] || POWERS[0];
+  POWERS.forEach(function(p){ sel[p.k] = m === MODE.compare || p.k === first.k; });
+}
+
 $('powers').onclick = function(e){
   var b = e.target.closest('button');
   if(!b){ return; }
-  var k = b.dataset.k;
-  if(k === 'all'){ POWERS.forEach(function(p){ sel[p.k] = true; }); }
-  else { sel[k] = !sel[k]; }
+  if(b.dataset.mode){ setMode(b.dataset.mode); }
+  else if(mode === MODE.one){ POWERS.forEach(function(p){ sel[p.k] = p.k === b.dataset.k; }); }
+  else { sel[b.dataset.k] = !sel[b.dataset.k]; }
   drawPowers();
   map.closePopup();
   setYear(year);
@@ -515,9 +571,9 @@ $('slider').oninput = function(){ stop(); setYear(+this.value); };
 $('fCase').onchange = function(){ filt = this.value; map.closePopup(); setYear(year); drawChart(); };
 
 // --- Chart ----------------------------------------------------------
-// Above the axis: attempts under way per year, stacked by power.
-// Below: deaths per year, each case's toll spread evenly over its years.
-// A thin band on the axis shows the party in the White House (US selected only).
+// Above the axis: attempts under way per year; stacked by power in Compare,
+// overt/covert in One power. Below: deaths per year, each case's toll
+// spread evenly over its years. US alone: a band shows the White House party.
 
 var svg = $('chart'), NS = 'http://www.w3.org/2000/svg';
 var PAD = {l:40, r:8, t:10, b:14}, BAND = 4;
@@ -531,17 +587,22 @@ function el(tag, a){
 function lab(x, y, s, fill){ var t = el('text', {x:x, y:y, 'font-size':10, fill:fill}); t.textContent = s; }
 function xOf(Y, w){ return PAD.l + (Y - YEAR_MIN) / (YEAR_MAX - YEAR_MIN + 1) * (w - PAD.l - PAD.r); }
 
+// Stack keys and colors for the bars above the axis.
+function stacks(){
+  if(mode === MODE.compare){ return POWERS.map(function(p){ return {k:p.k, col:p.col}; }); }
+  return [{k:'overt', col:getVar('--overt')}, {k:'covert', col:getVar('--covert')}];
+}
+function stackKey(c){ return mode === MODE.compare ? who(c) : (covert(c) ? 'covert' : 'overt'); }
+
 function perYear(){
   var up = {}, dead = {}, seen = {};
   cases.forEach(function(c){
     if(!shown(c)){ return; }
     var end = c.r[C.end] == null ? YEAR_MAX : c.r[C.end], span = end - c.r[C.start] + 1;
-    var toll = firstOfToll(c, seen) ? (c.r[C.deaths] || 0) : 0;
-    // A shared case counts under its first selected power.
-    var who = c.r[C.actors].filter(function(a){ return sel[a]; })[0];
+    var toll = firstOfToll(c, seen) ? (c.r[C.deaths] || 0) : 0, k = stackKey(c);
     for(var Y = c.r[C.start]; Y <= end; Y++){
       var o = up[Y] || (up[Y] = {});
-      o[who] = (o[who] || 0) + 1;
+      o[k] = (o[k] || 0) + 1;
       dead[Y] = (dead[Y] || 0) + toll / span;
     }
   });
@@ -554,26 +615,25 @@ function drawChart(){
   svg.innerHTML = '';
   var w = svg.clientWidth || 800, h = svg.clientHeight || 120;
   var mid = PAD.t + (h - PAD.t - PAD.b) / 2, half = (h - PAD.t - PAD.b) / 2 - BAND - 2;
-  var d = perYear(), maxUp = 1, maxDead = 1;
+  var d = perYear(), keys = stacks(), maxUp = 1, maxDead = 1;
   for(var k in d.up){ maxUp = Math.max(maxUp, Object.values(d.up[k]).reduce(function(a, b){ return a + b; }, 0)); }
   for(var k2 in d.dead){ maxDead = Math.max(maxDead, d.dead[k2]); }
   var bw = Math.max(1, (w - PAD.l - PAD.r) / (YEAR_MAX - YEAR_MIN + 1) - 0.4);
-  var col = {dead:getVar('--dead')};
 
   for(var Y = YEAR_MIN; Y <= YEAR_MAX; Y++){
-    var x = xOf(Y, w), u = d.up[Y];
-    var top = mid;
-    POWERS.forEach(function(p){
-      if(!u || !u[p.k]){ return; }
-      var hp = u[p.k] / maxUp * half;
+    var x = xOf(Y, w), u = d.up[Y] || {}, top = mid;
+    keys.forEach(function(s){
+      if(!u[s.k]){ return; }
+      var hp = u[s.k] / maxUp * half;
       top -= hp;
-      el('rect', {x:x, y:top, width:bw, height:hp, fill:p.col});
+      el('rect', {x:x, y:top, width:bw, height:hp, fill:s.col});
     });
-    if(d.dead[Y]){ el('rect', {x:x, y:mid + BAND + 1, width:bw, height:d.dead[Y] / maxDead * half, fill:col.dead}); }
+    if(d.dead[Y]){ el('rect', {x:x, y:mid + BAND + 1, width:bw, height:d.dead[Y] / maxDead * half, fill:getVar('--dead')}); }
   }
 
-  // Party band on the axis, when the US is selected.
-  (sel.US ? PRESIDENTS : []).forEach(function(p, i){
+  // White House party band, for the US alone.
+  var usOnly = onlyPower() && onlyPower().k === 'US';
+  (usOnly ? PRESIDENTS : []).forEach(function(p, i){
     var a = Math.max(p[0], YEAR_MIN), b = i + 1 < PRESIDENTS.length ? PRESIDENTS[i + 1][0] : YEAR_MAX + 1;
     el('rect', {x:xOf(a, w), y:mid, width:xOf(b, w) - xOf(a, w), height:BAND, fill:PARTY_COL[p[1]], opacity:0.8});
   });
@@ -583,8 +643,12 @@ function drawChart(){
     var t = el('text', {x:xOf(D, w), y:h - 2, 'font-size':10, fill:fg, 'text-anchor':'middle'});
     t.textContent = D % 50 === 0 || w > 700 ? D : '';
   }
-  lab(4, PAD.t + 8, 'Attempts', getVar('--fg')); lab(4, PAD.t + 19, 'max ' + maxUp, fg);
-  lab(4, h - PAD.b - 12, 'Deaths', col.dead); lab(4, h - PAD.b - 1, '~' + fmt(Math.round(maxDead / 1000)) + 'k/yr', fg);
+  if(mode === MODE.compare){
+    lab(4, PAD.t + 8, 'Attempts', getVar('--fg')); lab(4, PAD.t + 19, 'max ' + maxUp, fg);
+  } else {
+    lab(4, PAD.t + 8, 'Overt', getVar('--overt')); lab(4, PAD.t + 19, 'Covert', getVar('--covert')); lab(4, PAD.t + 30, 'max ' + maxUp, fg);
+  }
+  lab(4, h - PAD.b - 12, 'Deaths', getVar('--dead')); lab(4, h - PAD.b - 1, '~' + fmt(Math.round(maxDead / 1000)) + 'k/yr', fg);
 
   cur = el('line', {y1:PAD.t - 4, y2:h - PAD.b, stroke:getVar('--fg'), 'stroke-width':1.5});
   cursor();
