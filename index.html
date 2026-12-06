@@ -361,7 +361,7 @@ var crs = new L.Proj.CRS('EPSG:8857', '+proj=eqearth +lon_0=0 +x_0=0 +y_0=0 +dat
   resolutions:[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(function(z){ return RES0 / Math.pow(2, z); }),
   bounds:L.bounds([-EQ_EARTH_X, -EQ_EARTH_Y], [EQ_EARTH_X, EQ_EARTH_Y])});
 var map = L.map('map', {crs:crs, minZoom:0, maxZoom:9, zoomSnap:0.25});
-map.zoomControl.setPosition('topright');
+map.zoomControl.setPosition('bottomright');   // clear of the details panel
 // Open on the inhabited world, Antarctica left out, beside the left panel.
 var WORLD = [[-56, -170], [80, 180]];
 function fitWorld(){
@@ -573,19 +573,12 @@ function styleHalos(Y){
   });
 }
 
-// One shared popup, opened on hover (or tap) without panning the map,
-// so moving the mouse across the map doesn't make it jump.
-var hover = L.popup({autoPan:false, maxWidth:320});
+// Hover or tap on the map fills the details panel (see the globe section).
 function popupHtml(name){
   var mine = cases.filter(function(c){ return shown(c) && started(c, year) && (c.r[C.polygon] || c.r[C.country]) === name; });
   return mine.map(caseHtml).join('');
 }
-function hoverPopup(ll, name){
-  var html = popupHtml(name);
-  if(!html){ return; }
-  hover.setLatLng(ll).setContent(html);
-  if(!map.hasLayer(hover)){ hover.openOn(map); }
-}
+function hoverPopup(ll, name){ showInfo(name); }
 
 function caseHtml(c){
   var r = c.r, when = r[C.start] + (r[C.end] == null ? '–' : r[C.end] !== r[C.start] ? '–' + r[C.end] : '');
@@ -693,6 +686,7 @@ function setYear(Y){
     }
   }
   if(view === VIEW.globe){ centerOn(year); renderGlobe(); }
+  refreshInfo();
   cursor();
 }
 
@@ -1114,16 +1108,23 @@ gEl.addEventListener('wheel', function(e){
   renderGlobe();
 }, {passive:false});
 
-// Globe hovers and taps fill the details panel on the right, which scrolls
-// with the wheel without zooming the globe. The globe re-centres in the
-// space left between the two panels when it opens or closes.
+// Hovers and taps, on the map or the globe, fill the details panel on the
+// right, which scrolls with the wheel without zooming. The globe re-centres
+// in the space left between the two panels when it opens or closes.
 var info = $('info');
-function gTip(e, name){
+function gTip(e, name){ showInfo(name); }
+function showInfo(name){
   var html = popupHtml(name);
   if(!html){ return; }
   info.querySelector('.ibd').innerHTML = html;
   info.querySelector('.ihd span').textContent = name;
   if(info.hidden){ info.hidden = false; renderGlobe(); }
+}
+// Keep an open panel in step with the year, powers and case filter.
+function refreshInfo(){
+  if(info.hidden){ return; }
+  var name = info.querySelector('.ihd span').textContent;
+  info.querySelector('.ibd').innerHTML = popupHtml(name) || '<p class="lbl">No cases here by ' + year + ' for the powers shown.</p>';
 }
 $('infoClose').onclick = function(){ info.hidden = true; renderGlobe(); };
 
@@ -1133,8 +1134,7 @@ function setViewMode(v){
   view = v;
   gEl.hidden = v !== VIEW.globe;
   $('map').classList.toggle('globe-on', v === VIEW.globe);
-  info.hidden = true;
-  map.closePopup();
+  refreshInfo();
   if(v === VIEW.globe){ loadGlobe(); centerOn(year); renderGlobe(); }
   if(playing){ play(); }
 }
