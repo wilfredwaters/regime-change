@@ -9,6 +9,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/proj4@2.15.0/dist/proj4.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/proj4leaflet@1.0.2/src/proj4leaflet.js"></script>
 <script src="data.js"></script>
 <style>
@@ -19,7 +20,7 @@
   --panelH:190px; --mapH:50svh;
 }
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.45 -apple-system,"Segoe UI",Arial,sans-serif}
-#map{position:absolute;top:0;left:0;right:0;bottom:var(--panelH);background:#fff}
+#map{position:absolute;top:0;left:0;right:0;bottom:var(--panelH);background:#fff;z-index:0}
 #grab{display:none}
 #panel{position:absolute;left:0;right:0;bottom:0;height:var(--panelH);background:var(--panel);border-top:1px solid var(--line);display:flex;flex-direction:column;padding:6px 16px 8px;box-sizing:border-box}
 #row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -67,6 +68,20 @@ a{color:#1a5fb4}
   #powers{top:auto;bottom:calc(var(--panelH) + 10px);right:10px}
 }
 .case .by{font-weight:600}
+/* Globe view: an SVG over the map box, same size. */
+#globe{position:absolute;inset:0;z-index:900;background:#fff;cursor:grab;touch-action:none}
+#globe[hidden]{display:none}
+#map.globe-on .leaflet-control-container{display:none}
+#gcredit{position:absolute;right:4px;bottom:2px;font:11px sans-serif;color:#666;background:rgba(255,255,255,.8);padding:1px 4px}
+#globe:active{cursor:grabbing}
+#globe svg{display:block}
+#globe circle,#globe .fills path{cursor:pointer}
+#gtip{position:absolute;z-index:2;max-width:320px;max-height:60%;overflow:auto;padding:10px 12px;font-size:13px;cursor:auto;background:#fff;color:#1d1d1f;box-shadow:0 3px 14px rgba(0,0,0,.35);border-radius:8px}
+#gtip[hidden]{display:none}
+.ghalo text{text-anchor:middle;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+.ghalo .n{font:800 24px Georgia,serif;fill:var(--dead)}
+.ghalo .s{font:700 12px -apple-system,Arial,sans-serif;fill:#444}
+.ghalo .e{font:600 11px -apple-system,Arial,sans-serif;fill:#222}
 /* Ranked tables: power scoreboard (compare), leaders and parties (one power). */
 .board{margin-top:8px;border-top:1px solid var(--line);padding-top:6px;text-align:left;font-size:12px}
 .board .l{margin-bottom:3px}
@@ -128,7 +143,7 @@ a{color:#1a5fb4}
 </head>
 <body>
 <div id="powers" role="group" aria-label="Which powers"></div>
-<div id="map"></div>
+<div id="map"><div id="globe" hidden><div id="gtip" class="leaflet-popup-content-wrapper" hidden></div><div id="gcredit">Borders: Natural Earth via world-atlas · Orthographic globe · drag to spin, scroll to zoom</div></div></div>
 <button id="grab" type="button" aria-label="Drag or tap to resize the map"><span></span></button>
 
 <div id="sheet">
@@ -272,6 +287,8 @@ function approx(n){
 
 var MODE = {compare:'compare', one:'one'};
 var mode = MODE.compare;
+var VIEW = {map:'map', globe:'globe'};   // flat map or globe (globe code further down)
+var view = VIEW.map;
 var sel = {};             // power key -> selected
 POWERS.forEach(function(p){ sel[p.k] = true; });
 var filt = 'all';
@@ -373,6 +390,7 @@ fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json').then(
   var want = {};
   cases.forEach(function(c){ if(c.r[C.polygon]){ want[c.r[C.polygon]] = true; } });
   var land = topojson.feature(topo, topo.objects.countries);
+  land.features.forEach(function(f){ f.geometry = splitAntimeridian(f.geometry); });
   drawBase(land);
   land.features.forEach(function(f){
     var name = f.properties.name;
@@ -383,6 +401,63 @@ fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json').then(
   });
   setYear(year);
 });
+
+// Shapes crossing the 180° meridian (Russia's Chukotka, Fiji) jump from
+// +180 to -180 mid-ring. Drawn as is, that jump becomes an edge across the
+// whole map, filling a band of ocean and cutting the same band out of
+// Russia. So: unwrap each ring to continuous longitudes, then clip it into
+// the part west of 180° and the part east of it, shifted back by 360°.
+//
+//   ring  170 175 180|-175 -170   -> unwrap ->  170 175 180|185 190
+//   clip  [-180,180]: 170..180        shift -360, clip: -180..-170
+var POLE_LAT = -85;   // Antarctica's ring runs along the pole; leave it alone
+function splitAntimeridian(g){
+  if(g.type !== 'Polygon' && g.type !== 'MultiPolygon'){ return g; }
+  var polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates, out = [];
+  polys.forEach(function(poly){
+    if(poly[0].some(function(pt){ return pt[1] < POLE_LAT; })){ out.push(poly); return; }
+    var rings = poly.map(unwrap), lons = rings[0].map(function(pt){ return pt[0]; });
+    if(Math.min.apply(null, lons) >= -180 && Math.max.apply(null, lons) <= 180){ out.push(rings); return; }
+    [0, 360, -360].forEach(function(shift){
+      var part = rings.map(function(r){ return clipLon(r.map(function(pt){ return [pt[0] + shift, pt[1]]; })); })
+        .filter(function(r){ return r.length >= 4; });
+      if(part.length && part[0] === part.filter(Boolean)[0] && clipLon(rings[0].map(function(pt){ return [pt[0] + shift, pt[1]]; })).length >= 4){
+        out.push(part);
+      }
+    });
+  });
+  return {type:'MultiPolygon', coordinates:out};
+}
+
+// Keep longitudes continuous along a ring: no step bigger than 180°.
+function unwrap(ring){
+  var res = [ring[0].slice()], off = 0;
+  for(var i = 1; i < ring.length; i++){
+    var x = ring[i][0] + off, d = x - res[i - 1][0];
+    if(d > 180){ off -= 360; x -= 360; }
+    else if(d < -180){ off += 360; x += 360; }
+    res.push([x, ring[i][1]]);
+  }
+  return res;
+}
+
+// Clip a ring to -180 <= lon <= 180 (Sutherland–Hodgman, one edge at a time).
+function clipLon(ring){
+  return clipEdge(clipEdge(ring, -180, 1), 180, -1);
+}
+function clipEdge(pts, edge, dir){
+  var out = [];
+  if(!pts.length){ return out; }
+  function inside(pt){ return (pt[0] - edge) * dir >= 0; }
+  function cross(a, b){ var t = (edge - a[0]) / (b[0] - a[0]); return [edge, a[1] + t * (b[1] - a[1])]; }
+  for(var i = 0; i < pts.length; i++){
+    var a = pts[i], b = pts[(i + 1) % pts.length];
+    if(inside(a)){ out.push(a); if(!inside(b)){ out.push(cross(a, b)); } }
+    else if(inside(b)){ out.push(cross(a, b)); }
+  }
+  if(out.length){ out.push(out[0].slice()); }
+  return out;
+}
 
 // Ocean: the projection's outline, a lat/lon box with densified edges so
 // the curved sides of Equal Earth come out smooth. Land: every country.
@@ -398,16 +473,20 @@ function drawBase(land){
 
 // Compare: the power with the most attempts here so far (ties go to the
 // latest). One power: the latest case's outcome. Strong while under way.
+// Shared by the flat map and the globe: null = not drawn.
+function fillStyle(name, Y){
+  var mine = cases.filter(function(c){ return shown(c) && started(c, Y) && c.r[C.polygon] === name; });
+  var last = mine[mine.length - 1];
+  if(!last){ return null; }
+  var on = mine.some(function(c){ return active(c, Y); });
+  var col = mode === MODE.compare ? POWER[topPower(mine)].col : aimCol(last);
+  return {color:col, fillColor:col, weight:on ? 2 : 1, opacity:on ? 0.9 : 0.5,
+    fillOpacity:on ? 0.45 : (mode === MODE.compare ? 0.28 : 0.15),
+    dashArray:mode === MODE.one && covert(last) ? '5 4' : null};
+}
 function styleFills(Y){
   Object.keys(fills).forEach(function(name){
-    var mine = cases.filter(function(c){ return shown(c) && started(c, Y) && c.r[C.polygon] === name; });
-    var last = mine[mine.length - 1];
-    if(!last){ fills[name].setStyle({opacity:0, fillOpacity:0}); return; }
-    var on = mine.some(function(c){ return active(c, Y); });
-    var col = mode === MODE.compare ? POWER[topPower(mine)].col : aimCol(last);
-    fills[name].setStyle({color:col, fillColor:col, weight:on ? 2 : 1, opacity:on ? 0.9 : 0.5,
-      fillOpacity:on ? 0.45 : (mode === MODE.compare ? 0.28 : 0.15),
-      dashArray:mode === MODE.one && covert(last) ? '5 4' : null});
+    fills[name].setStyle(fillStyle(name, Y) || {opacity:0, fillOpacity:0});
   });
 }
 
@@ -423,19 +502,22 @@ function topPower(list){
 
 // Compare: power color, solid if it got its way, hollow if it failed.
 // One power: outcome color, dashed if covert.
+function pointStyle(c, Y){
+  if(!shown(c) || !started(c, Y)){ return null; }
+  var on = active(c, Y);
+  if(mode === MODE.compare){
+    var col = POWER[who(c)].col;
+    return {color:col, fillColor:col, opacity:on ? 1 : 0.7, dashArray:null,
+      fillOpacity:won(c) || c.r[C.aim] === 'ongoing' ? (on ? 0.85 : 0.5) : 0.05, weight:won(c) ? 1.5 : 2.5};
+  }
+  return {color:aimCol(c), fillColor:aimCol(c), fillOpacity:on ? 0.85 : 0.25, opacity:on ? 1 : 0.5,
+    weight:1.5, dashArray:covert(c) ? '3 3' : null};
+}
 function stylePoints(Y){
   cases.forEach(function(c){
-    var m = pointOf[c.i];
-    if(!shown(c) || !started(c, Y)){ points.removeLayer(m); return; }
-    var on = active(c, Y);
-    if(mode === MODE.compare){
-      var col = POWER[who(c)].col;
-      m.setStyle({color:col, fillColor:col, opacity:on ? 1 : 0.7, dashArray:null,
-        fillOpacity:won(c) || c.r[C.aim] === 'ongoing' ? (on ? 0.85 : 0.5) : 0.05, weight:won(c) ? 1.5 : 2.5});
-    } else {
-      m.setStyle({color:aimCol(c), fillColor:aimCol(c), fillOpacity:on ? 0.85 : 0.25, opacity:on ? 1 : 0.5,
-        weight:1.5, dashArray:covert(c) ? '3 3' : null});
-    }
+    var m = pointOf[c.i], st = pointStyle(c, Y);
+    if(!st){ points.removeLayer(m); return; }
+    m.setStyle(st);
     points.addLayer(m);
   });
 }
@@ -460,10 +542,14 @@ function styleHalos(Y){
 // One shared popup, opened on hover (or tap) without panning the map,
 // so moving the mouse across the map doesn't make it jump.
 var hover = L.popup({autoPan:false, maxWidth:320});
-function hoverPopup(ll, name){
+function popupHtml(name){
   var mine = cases.filter(function(c){ return shown(c) && started(c, year) && (c.r[C.polygon] || c.r[C.country]) === name; });
-  if(!mine.length){ return; }
-  hover.setLatLng(ll).setContent(mine.map(caseHtml).join(''));
+  return mine.map(caseHtml).join('');
+}
+function hoverPopup(ll, name){
+  var html = popupHtml(name);
+  if(!html){ return; }
+  hover.setLatLng(ll).setContent(html);
   if(!map.hasLayer(hover)){ hover.openOn(map); }
 }
 
@@ -558,6 +644,7 @@ function setYear(Y){
       board('party', 'Attempts begun, by party', ranked(pt.by), function(k){ return PARTY_COL[k] || '#888'; });
     }
   }
+  if(view === VIEW.globe){ centerOn(year); renderGlobe(); }
   cursor();
 }
 
@@ -587,6 +674,9 @@ function drawPowers(){
   var n = {};
   cases.forEach(function(c){ c.r[C.actors].forEach(function(a){ n[a] = (n[a] || 0) + 1; }); });
   $('powers').innerHTML = '<span class="mode">'
+    + '<button type="button" data-view="map" aria-pressed="' + (view === VIEW.map) + '">Map</button>'
+    + '<button type="button" data-view="globe" aria-pressed="' + (view === VIEW.globe) + '">Globe</button></span>'
+    + '<span class="mode">'
     + '<button type="button" data-mode="compare" aria-pressed="' + (mode === MODE.compare) + '">Compare</button>'
     + '<button type="button" data-mode="one" aria-pressed="' + (mode === MODE.one) + '">One power</button></span>'
     + POWERS.map(function(p){
@@ -608,6 +698,7 @@ function setMode(m){
 $('powers').onclick = function(e){
   var b = e.target.closest('button');
   if(!b){ return; }
+  if(b.dataset.view){ setViewMode(b.dataset.view); drawPowers(); return; }
   if(b.dataset.mode){ setMode(b.dataset.mode); }
   else if(mode === MODE.one){ POWERS.forEach(function(p){ sel[p.k] = p.k === b.dataset.k; }); }
   else { sel[b.dataset.k] = !sel[b.dataset.k]; }
@@ -721,6 +812,180 @@ function pick(e){
 svg.addEventListener('pointerdown', function(e){ svg.setPointerCapture(e.pointerId); pick(e);
   svg.onpointermove = pick; svg.onpointerup = function(){ svg.onpointermove = null; }; });
 if(window.ResizeObserver){ new ResizeObserver(drawChart).observe(svg); }
+
+// --- Globe view -----------------------------------------------------
+//
+// An orthographic globe drawn with d3 in an SVG laid over the map, using
+// the same styles as the flat map (fillStyle, pointStyle). Drag spins it,
+// the wheel zooms, hover or tap opens the case popup. While the year
+// changes, the globe turns to that year's deadliest new case.
+//
+//   setYear --> centerOn(year) --> spin transition --> renderGlobe()
+
+var SPIN_MS = 700;            // turn to a new case (capped by the play speed)
+var NO_SPIN_DEG = 90;         // no turn if the case is within a quarter of the globe (90° of
+                              // longitude) either side of the current centre: avoids jitter
+var GLOBE_ZOOM = [1, 6];      // wheel zoom limits
+var G = {rot:[-20, -15, 0], k:1, ready:false, feats:{}, spinning:null};
+
+var gEl = $('globe');
+L.DomEvent.disableClickPropagation(gEl);
+L.DomEvent.disableScrollPropagation(gEl);
+var gSvg = d3.select(gEl).append('svg');
+var gProj = d3.geoOrthographic().clipAngle(90).precision(0.5);
+var gPath = d3.geoPath(gProj);
+var gGrat = d3.geoGraticule10();
+var gLayers = {};
+['sphere', 'grat', 'land', 'fills', 'pts', 'halos'].forEach(function(k){ gLayers[k] = gSvg.append('g').attr('class', k); });
+var gSphere = gLayers.sphere.append('path').attr('fill', '#eef1f5').attr('stroke', '#c9ced6');
+var gGratPath = gLayers.grat.append('path').attr('fill', 'none').attr('stroke', '#dde1e7').attr('stroke-width', 0.5);
+var gLand = gLayers.land.append('path').attr('fill', '#d9d9dc').attr('stroke', '#fff').attr('stroke-width', 0.5);
+
+// Lighter borders for the globe (110m), loaded once on first use.
+function loadGlobe(){
+  if(G.loading){ return; }
+  G.loading = true;
+  fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json').then(function(r){ return r.json(); }).then(function(topo){
+    var land = topojson.feature(topo, topo.objects.countries);
+    G.land = land;
+    land.features.forEach(function(f){ G.feats[f.properties.name] = f; });
+    G.ready = true;
+    renderGlobe();
+  });
+}
+
+// Fit the globe to the free part of the map box (right of the desktop panel).
+function sizeGlobe(){
+  var w = gEl.clientWidth, h = gEl.clientHeight;
+  var left = window.innerWidth > PHONE_PX ? $('side').offsetWidth + 20 : 0;
+  var r = Math.min(w - left, h) / 2 * 0.92;
+  gSvg.attr('width', w).attr('height', h);
+  gProj.translate([left + (w - left) / 2, h / 2]).scale(r * G.k).rotate(G.rot);
+}
+
+function visible(lon, lat){
+  var c = gProj.invert(gProj.translate());
+  return d3.geoDistance([lon, lat], c) < Math.PI / 2 - 0.01;
+}
+
+function renderGlobe(){
+  if(view !== VIEW.globe || !G.ready){ return; }
+  sizeGlobe();
+  gSphere.attr('d', gPath({type:'Sphere'}));
+  gGratPath.attr('d', gPath(gGrat));
+  gLand.attr('d', gPath(G.land));
+
+  // Case countries, styled as on the flat map.
+  var names = Object.keys(G.feats).filter(function(n){ return fillStyle(n, year); });
+  var f = gLayers.fills.selectAll('path').data(names, function(d){ return d; });
+  f.exit().remove();
+  f.enter().append('path')
+    .on('mouseenter click', function(e, n){ gTip(e, n); })
+    .merge(f)
+    .attr('d', function(n){ return gPath(G.feats[n]); })
+    .each(function(n){
+      var st = fillStyle(n, year);
+      d3.select(this).attr('fill', st.fillColor).attr('fill-opacity', st.fillOpacity)
+        .attr('stroke', st.color).attr('stroke-opacity', st.opacity).attr('stroke-width', st.weight)
+        .attr('stroke-dasharray', st.dashArray);
+    });
+
+  // Case points, front side only.
+  var pts = cases.filter(function(c){ return pointStyle(c, year) && visible(c.r[C.lon], c.r[C.lat]); });
+  var p = gLayers.pts.selectAll('circle').data(pts, function(c){ return c.i; });
+  p.exit().remove();
+  p.enter().append('circle')
+    .on('mouseenter click', function(e, c){ gTip(e, c.r[C.polygon] || c.r[C.country]); })
+    .merge(p)
+    .each(function(c){
+      var st = pointStyle(c, year), xy = gProj([c.r[C.lon], c.r[C.lat]]);
+      d3.select(this).attr('cx', xy[0]).attr('cy', xy[1]).attr('r', radius(c))
+        .attr('fill', st.fillColor).attr('fill-opacity', st.fillOpacity)
+        .attr('stroke', st.color).attr('stroke-opacity', st.opacity).attr('stroke-width', st.weight)
+        .attr('stroke-dasharray', st.dashArray);
+    });
+
+  // Death counts for recent cases, as on the flat map.
+  var hs = cases.filter(function(c){
+    var age = year - c.r[C.start];
+    return shown(c) && age >= 0 && age < HALO_YEARS && (c.r[C.deaths] || c.r[C.after]) && visible(c.r[C.lon], c.r[C.lat]);
+  });
+  var t = gLayers.halos.selectAll('g').data(hs, function(c){ return c.i; });
+  t.exit().remove();
+  var te = t.enter().append('g').attr('class', 'ghalo');
+  te.append('text').attr('class', 'n');
+  te.append('text').attr('class', 's');
+  te.append('text').attr('class', 'e');
+  te.merge(t).each(function(c){
+    var xy = gProj([c.r[C.lon], c.r[C.lat]]), age = year - c.r[C.start], g = d3.select(this);
+    var d = c.r[C.deaths], a = c.r[C.after];
+    g.attr('transform', 'translate(' + xy[0] + ',' + (xy[1] - radius(c) - 4) + ')')
+      .attr('opacity', 1 - age / HALO_YEARS * 0.75);
+    g.select('.n').attr('y', a ? -30 : -16).text(d ? approx(d) : '');
+    g.select('.s').attr('y', -16).text(a ? '+' + approx(a) + ' under the regime' : '');
+    g.select('.e').attr('y', -3).text(c.r[C.country] + ' ' + c.r[C.start] + ' · ' + c.r[C.actors].join(', '))
+      .style('fill', mode === MODE.compare ? POWER[who(c)].col : null);
+  });
+}
+
+// Turn the globe so this year's deadliest new case faces the viewer.
+function centerOn(Y){
+  var fresh = cases.filter(function(c){ return shown(c) && c.r[C.start] === Y; });
+  if(!fresh.length){ return; }
+  fresh.sort(function(a, b){ return ((b.r[C.deaths] || 0) + (b.r[C.after] || 0)) - ((a.r[C.deaths] || 0) + (a.r[C.after] || 0)); });
+  var lon = fresh[0].r[C.lon], gap = Math.abs(((lon + G.rot[0]) % 360 + 540) % 360 - 180);
+  if(gap <= NO_SPIN_DEG){ return; }
+  spinTo([-lon, -fresh[0].r[C.lat], 0]);
+}
+
+function spinTo(target){
+  var from = G.rot.slice(), turn = d3.interpolate(from, target);
+  // Go the short way round in longitude.
+  if(target[0] - from[0] > 180){ from[0] += 360; }
+  if(from[0] - target[0] > 180){ from[0] -= 360; }
+  turn = d3.interpolate(from, target);
+  gSvg.interrupt().transition().duration(Math.min(SPIN_MS, PLAY_MS * 0.9)).ease(d3.easeCubicInOut)
+    .tween('spin', function(){ return function(t){ G.rot = turn(t); renderGlobe(); }; });
+}
+
+// Drag to spin; wheel to zoom.
+gSvg.call(d3.drag().on('start', function(){ gSvg.interrupt(); stop(); })
+  .on('drag', function(e){
+    var k = 75 / gProj.scale();
+    G.rot = [G.rot[0] + e.dx * k, Math.max(-90, Math.min(90, G.rot[1] - e.dy * k)), 0];
+    renderGlobe();
+  }));
+gEl.addEventListener('wheel', function(e){
+  e.preventDefault();
+  G.k = Math.max(GLOBE_ZOOM[0], Math.min(GLOBE_ZOOM[1], G.k * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
+  renderGlobe();
+}, {passive:false});
+
+// Popup box for the globe, styled like the map's; it stays open while the
+// pointer is on it so links can be clicked.
+var gTipEl = $('gtip');
+function gTip(e, name){
+  var html = popupHtml(name);
+  if(!html){ return; }
+  var box = gEl.getBoundingClientRect();
+  gTipEl.innerHTML = html;
+  gTipEl.hidden = false;
+  var x = Math.min(e.clientX - box.left + 12, box.width - gTipEl.offsetWidth - 8);
+  var y = Math.min(e.clientY - box.top + 12, box.height - gTipEl.offsetHeight - 8);
+  gTipEl.style.left = Math.max(8, x) + 'px';
+  gTipEl.style.top = Math.max(8, y) + 'px';
+}
+gSvg.on('click', function(e){ if(e.target.tagName === 'svg' || e.target === gSphere.node()){ gTipEl.hidden = true; } });
+
+function setViewMode(v){
+  view = v;
+  gEl.hidden = v !== VIEW.globe;
+  $('map').classList.toggle('globe-on', v === VIEW.globe);
+  gTipEl.hidden = true;
+  map.closePopup();
+  if(v === VIEW.globe){ loadGlobe(); centerOn(year); renderGlobe(); }
+}
+if(window.ResizeObserver){ new ResizeObserver(function(){ renderGlobe(); }).observe(gEl); }
 
 // --- Side panel resizing (desktop) ----------------------------------
 //
