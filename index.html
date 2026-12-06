@@ -511,6 +511,12 @@ function topPower(list){
 // Compare: power color, solid if it got its way, hollow if it failed.
 // One power: outcome color, dashed if covert.
 function pointStyle(c, Y){
+  var st = basePointStyle(c, Y);
+  // Cases with no country shape (Hawaii, Russia 1917-18): red ring while under way.
+  if(st && !c.r[C.polygon] && active(c, Y)){ st.color = LIVE_COL; st.opacity = 1; st.weight = 3; }
+  return st;
+}
+function basePointStyle(c, Y){
   if(!shown(c) || !started(c, Y)){ return null; }
   var on = active(c, Y);
   if(mode === MODE.compare){
