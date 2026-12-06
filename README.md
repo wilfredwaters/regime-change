@@ -1,8 +1,9 @@
-# American Regime Change, 1893–2026
+# Regime Change by Five Powers, 1893–2026
 
-Animated map of every documented US attempt to remove a foreign government,
-from Hawaii in 1893 to Cuba today: 72 cases, successes and failures, overt and
-covert, with death tolls, a president ranking and a party counter.
+Animated map of attempts by the United States, the USSR/Russia, Britain,
+France and Germany to remove foreign governments: 118 cases, successes and
+failures, overt and covert, with death tolls. Pick any of the five powers;
+for the US, a president ranking and a party counter.
 
 Live: https://wilfredwaters.github.io/regime-change/
 
@@ -12,7 +13,8 @@ Live: https://wilfredwaters.github.io/regime-change/
 - Tim Weiner, "The C.I.A. Didn't Kill J.F.K. What It Actually Did Is Bad Enough",
   The New York Times, 5 December 2026.
 - Wikipedia, "United States involvement in regime change", and each case's own article
-  (linked per case in `data/cases.csv`).
+  (linked per case in `data/cases.csv`), for all five powers.
+- Alexander Downes, *Catastrophic Success* (2021), for which powers rank after the US.
 
 Death figures are best estimates with ranges, all sides counted; see the map's About box.
 
