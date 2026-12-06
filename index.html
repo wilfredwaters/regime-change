@@ -72,12 +72,22 @@ a{color:#1a5fb4}
 #globe{position:absolute;inset:0;z-index:900;background:#fff;cursor:grab;touch-action:none}
 #globe[hidden]{display:none}
 #map.globe-on .leaflet-control-container{display:none}
-#gcredit{position:absolute;right:4px;bottom:2px;font:11px sans-serif;color:#666;background:rgba(255,255,255,.8);padding:1px 4px}
+#gcredit{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;bottom:2px;font:11px sans-serif;color:#666;background:rgba(255,255,255,.8);padding:1px 4px}
 #globe:active{cursor:grabbing}
 #globe svg{display:block}
 #globe .bar,#globe .fills path{cursor:pointer}
-#gtip{position:absolute;z-index:2;max-width:320px;max-height:60%;overflow:auto;padding:10px 12px;font-size:13px;cursor:auto;background:#fff;color:#1d1d1f;box-shadow:0 3px 14px rgba(0,0,0,.35);border-radius:8px}
-#gtip[hidden]{display:none}
+/* Details panel (globe view): case popups open here, on the right; it
+   scrolls on its own and its left edge drags to resize. */
+#info{position:absolute;top:52px;right:10px;bottom:calc(var(--panelH) + 10px);width:var(--infoW,340px);z-index:500;display:flex;flex-direction:column;
+  background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.15);box-sizing:border-box;font-size:13px}
+#info[hidden]{display:none}
+#info .ihd{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line);font:600 11px sans-serif;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+#info .ihd button{font-size:11px;padding:2px 8px}
+#info .ibd{flex:1;min-height:0;overflow:auto;padding:8px 12px}
+#infoEdge{position:absolute;top:0;bottom:0;left:-5px;width:10px;cursor:col-resize;touch-action:none}
+#infoEdge:hover,#infoEdge:focus{outline:none;background-color:color-mix(in srgb,var(--muted) 25%,transparent)}
+#keyGlobe .bars{display:inline-flex;flex-direction:column;width:8px;height:22px;border-radius:2px;overflow:hidden}
+#keyGlobe .bars i{flex:1}
 .ghalo text{text-anchor:middle;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round;pointer-events:none}
 .ghalo .n{font:800 24px Georgia,serif;fill:var(--dead)}
 .ghalo .s{font:700 12px -apple-system,Arial,sans-serif;fill:#444}
@@ -128,7 +138,9 @@ a{color:#1a5fb4}
   #yr{font-size:22px;min-width:52px}
   #count{font-size:12px;line-height:1.3}
   #side{position:static;width:auto;border:0;border-radius:0;box-shadow:none;background:none}
-  #split,#edge{display:none}
+  #split,#edge,#infoEdge{display:none}
+  #info{position:static;width:auto;border:0;border-radius:0;box-shadow:none;border-bottom:1px solid var(--line)}
+  #info .ibd{overflow:visible}
   #tally{order:1;overflow:visible;padding:10px 16px 0;display:flex;gap:18px;align-items:baseline;flex-wrap:wrap}
   #title{order:2;height:auto;overflow:visible;padding:10px 16px 24px}
   .board{flex-basis:100%}
@@ -145,7 +157,7 @@ a{color:#1a5fb4}
 </head>
 <body>
 <div id="powers" role="group" aria-label="Which powers"></div>
-<div id="map"><div id="globe" hidden><div id="gtip" class="leaflet-popup-content-wrapper" hidden></div><div id="gcredit">Bars: attempts or deaths per target country, stacked by power · Natural Earth borders · drag to spin, scroll to zoom</div></div></div>
+<div id="map"><div id="globe" hidden><div id="gcredit">Bars: attempts or deaths per target country, stacked by power · Natural Earth borders · drag to spin, scroll to zoom</div></div></div>
 <button id="grab" type="button" aria-label="Drag or tap to resize the map"><span></span></button>
 
 <div id="sheet">
@@ -159,6 +171,11 @@ a{color:#1a5fb4}
   <svg id="chart" role="img" aria-label="Regime-change attempts under way each year by power (above) and deaths per year (below)"></svg>
 </div>
 
+<div id="info" hidden>
+  <div class="ihd"><span>Details</span><button type="button" id="infoClose" aria-label="Close details">Close</button></div>
+  <div class="ibd"></div>
+  <div id="infoEdge" role="separator" aria-orientation="vertical" aria-label="Drag to resize the details panel" tabindex="0"></div>
+</div>
 <div id="side">
 <div id="title">
   <h1>Regime Change by Five Powers, 1893–2026</h1>
@@ -178,6 +195,7 @@ a{color:#1a5fb4}
     <i class="sw" style="background:#999;opacity:.6"></i><span>Country shaded by the power that tried most there</span>
     <i class="sw" style="border:2px solid #e3001b"></i><span>Red outline: a case under way that year</span>
   </div>
+  <div class="key" id="keyGlobe" hidden></div>
   <div class="ctl">
     <select id="fCase" aria-label="Which cases">
       <option value="all">All cases</option>
@@ -716,8 +734,31 @@ function drawPowers(){
       return '<button type="button" data-k="' + p.k + '" style="--pc:' + p.col + '" aria-pressed="' + sel[p.k] + '">'
         + esc(p.name) + ' <small>' + n[p.k] + '</small></button>';
     }).join('');
-  $('keyOne').hidden = mode !== MODE.one;
-  $('keyCompare').hidden = mode !== MODE.compare;
+  var globe = view === VIEW.globe;
+  $('keyOne').hidden = globe || mode !== MODE.one;
+  $('keyCompare').hidden = globe || mode !== MODE.compare;
+  $('keyGlobe').hidden = !globe;
+  if(globe){ $('keyGlobe').innerHTML = globeKey(); }
+}
+
+// Globe legend: what the bar segments, height and edges mean.
+function globeKey(){
+  var segs = mode === MODE.compare
+    ? POWERS.filter(function(p){ return sel[p.k]; }).map(function(p){ return p.col; })
+    : ['achieved', 'partial', 'failed', 'ongoing'].map(function(k){ return getVar('--' + k); });
+  var swatch = '<span class="bars">' + segs.map(function(c){ return '<i style="background:' + c + '"></i>'; }).join('') + '</span>';
+  var rows = [
+    [swatch, mode === MODE.compare ? 'Bar on each target country, one segment per power (colors as the buttons)'
+      : 'Bar on each target country, one segment per outcome:'],
+    ['<i class="sw" style="border:2px solid ' + LIVE_COL + ';width:8px;height:16px"></i>', 'Red edge or outline: a case under way that year'],
+    ['<i class="sw" style="background:#999;opacity:.6"></i>', mode === MODE.compare ? 'Country shaded by the power that tried most there' : 'Country shaded by the latest outcome'],
+    ['', height === HEIGHT.attempts ? 'Height: number of attempts' : 'Height: deaths (square-root scale; shared cases split)']];
+  if(mode === MODE.one){
+    ['achieved', 'partial', 'failed', 'ongoing'].forEach(function(k){
+      rows.splice(rows.length - 3, 0, ['<i class="sw" style="background:var(--' + k + ')"></i>', AIM_TEXT[k]]);
+    });
+  }
+  return rows.map(function(r){ return (r[0] || '<span></span>') + '<span>' + r[1] + '</span>'; }).join('');
 }
 
 // Switching to One power keeps the first selected power (the US by default);
@@ -900,10 +941,12 @@ function loadGlobe(){
 // Fit the globe to the free part of the map box (right of the desktop panel).
 function sizeGlobe(){
   var w = gEl.clientWidth, h = gEl.clientHeight;
-  var left = window.innerWidth > PHONE_PX ? $('side').offsetWidth + 20 : 0;
-  var r = Math.min(w - left, h) / 2 * 0.92;
+  var desk = window.innerWidth > PHONE_PX;
+  var left = desk ? $('side').offsetWidth + 20 : 0;
+  var right = desk && !info.hidden ? info.offsetWidth + 20 : 0;
+  var r = Math.min(w - left - right, h) / 2 * 0.92;
   gSvg.attr('width', w).attr('height', h);
-  gProj.translate([left + (w - left) / 2, h / 2]).scale(r * G.k).rotate(G.rot);
+  gProj.translate([left + (w - left - right) / 2, h / 2]).scale(r * G.k).rotate(G.rot);
 }
 
 function visible(lon, lat){
@@ -1071,21 +1114,18 @@ gEl.addEventListener('wheel', function(e){
   renderGlobe();
 }, {passive:false});
 
-// Popup box for the globe, styled like the map's; it stays open while the
-// pointer is on it so links can be clicked.
-var gTipEl = $('gtip');
+// Globe hovers and taps fill the details panel on the right, which scrolls
+// with the wheel without zooming the globe. The globe re-centres in the
+// space left between the two panels when it opens or closes.
+var info = $('info');
 function gTip(e, name){
   var html = popupHtml(name);
   if(!html){ return; }
-  var box = gEl.getBoundingClientRect();
-  gTipEl.innerHTML = html;
-  gTipEl.hidden = false;
-  var x = Math.min(e.clientX - box.left + 12, box.width - gTipEl.offsetWidth - 8);
-  var y = Math.min(e.clientY - box.top + 12, box.height - gTipEl.offsetHeight - 8);
-  gTipEl.style.left = Math.max(8, x) + 'px';
-  gTipEl.style.top = Math.max(8, y) + 'px';
+  info.querySelector('.ibd').innerHTML = html;
+  info.querySelector('.ihd span').textContent = name;
+  if(info.hidden){ info.hidden = false; renderGlobe(); }
 }
-gSvg.on('click', function(e){ if(e.target.tagName === 'svg' || e.target === gSphere.node()){ gTipEl.hidden = true; } });
+$('infoClose').onclick = function(){ info.hidden = true; renderGlobe(); };
 
 function setViewMode(v){
   var playing = !!timer;
@@ -1093,7 +1133,7 @@ function setViewMode(v){
   view = v;
   gEl.hidden = v !== VIEW.globe;
   $('map').classList.toggle('globe-on', v === VIEW.globe);
-  gTipEl.hidden = true;
+  info.hidden = true;
   map.closePopup();
   if(v === VIEW.globe){ loadGlobe(); centerOn(year); renderGlobe(); }
   if(playing){ play(); }
@@ -1131,8 +1171,18 @@ dragger($('edge'), function(e){
   var w = Math.max(SIDE_MIN, Math.min(Math.min(SIDE_MAX, window.innerWidth - 300), base.w + e.clientX - base.x0));
   root.style.setProperty('--sideW', w + 'px');
 });
+dragger($('infoEdge'), function(e){
+  if(!e){ base.iw = info.offsetWidth; return; }
+  var w = Math.max(SIDE_MIN, Math.min(Math.min(SIDE_MAX, window.innerWidth - side.offsetWidth - 300), base.iw - (e.clientX - base.x0)));
+  root.style.setProperty('--infoW', w + 'px');
+  renderGlobe();
+});
+$('infoEdge').addEventListener('keydown', function(e){
+  var d = e.key === 'ArrowLeft' ? 20 : e.key === 'ArrowRight' ? -20 : 0;
+  if(d){ e.preventDefault(); root.style.setProperty('--infoW', Math.max(SIDE_MIN, Math.min(SIDE_MAX, info.offsetWidth + d)) + 'px'); renderGlobe(); }
+});
 // Record where each drag began.
-['split', 'edge'].forEach(function(id){
+['split', 'edge', 'infoEdge'].forEach(function(id){
   $(id).addEventListener('pointerdown', function(e){ base.x0 = e.clientX; base.y0 = e.clientY; }, true);
 });
 // Keyboard: arrows nudge the divider and the edge by 20px.
