@@ -11,6 +11,7 @@
 <script src="https://cdn.jsdelivr.net/npm/proj4@2.15.0/dist/proj4.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/proj4leaflet@1.0.2/src/proj4leaflet.js"></script>
+<script src="locate.js"></script>
 <script src="data.js"></script>
 <style>
 :root{
@@ -43,8 +44,11 @@ a{color:#1a5fb4}
 #split:hover,#edge:hover,#split:focus,#edge:focus{outline:none;background-color:color-mix(in srgb,var(--muted) 25%,transparent)}
 #title h1{font:700 17px/1.2 Georgia,serif;margin:0 0 2px}
 #title .sub{font-size:12px;color:var(--muted);margin:0 0 6px}
-.key{display:grid;grid-template-columns:auto 1fr;gap:3px 8px;font-size:12px;align-items:center;margin:4px 0}
-.key[hidden],.board[hidden]{display:none}
+.key{display:grid;gap:3px;font-size:12px;margin:4px 0}
+.key button{display:flex;gap:8px;align-items:center;padding:1px 0;border:0;background:none;color:inherit;font-size:12px;text-align:left;cursor:pointer}
+.key button .sw,.key button .bars{flex:none}
+.key button[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
+.board[hidden]{display:none}
 .sw{width:14px;height:10px;border-radius:2px;display:inline-block;box-sizing:border-box}
 #title .ctl{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 /* Running death toll, top right: grows as cases start. */
@@ -74,6 +78,7 @@ a{color:#1a5fb4}
 #map.globe-on .leaflet-control-container{display:none}
 #gcredit{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;bottom:2px;font:11px sans-serif;color:#666;background:rgba(255,255,255,.8);padding:1px 4px}
 #globe:active{cursor:grabbing}
+#globe .me-btn{position:absolute;right:10px;bottom:24px}
 #globe svg{display:block}
 #globe .bar,#globe .fills path{cursor:pointer}
 /* Details panel (globe view): case popups open here, on the right; it
@@ -86,8 +91,8 @@ a{color:#1a5fb4}
 #info .ibd{flex:1;min-height:0;overflow:auto;padding:8px 12px}
 #infoEdge{position:absolute;top:0;bottom:0;left:-5px;width:10px;cursor:col-resize;touch-action:none}
 #infoEdge:hover,#infoEdge:focus{outline:none;background-color:color-mix(in srgb,var(--muted) 25%,transparent)}
-#keyGlobe .bars{display:inline-flex;flex-direction:column;width:8px;height:22px;border-radius:2px;overflow:hidden}
-#keyGlobe .bars i{flex:1}
+#key .bars{display:inline-flex;flex-direction:column;width:8px;height:22px;border-radius:2px;overflow:hidden}
+#key .bars i{flex:1}
 .ghalo text{text-anchor:middle;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round;pointer-events:none}
 .ghalo .n{font:800 24px Georgia,serif;fill:var(--dead)}
 .ghalo .s{font:700 12px -apple-system,Arial,sans-serif;fill:#444}
@@ -126,6 +131,7 @@ a{color:#1a5fb4}
    scrolling sheet. Drag the bar to give the map any share of the screen
    from 15% to 90%; it stays where you let go. A tap steps 25/50/85%. */
 @media (min-width:701px){
+  body:has(#info:not([hidden])) #globe .me-btn{right:calc(var(--infoW,340px) + 24px)}
   body:has(#info:not([hidden])) .leaflet-right{right:calc(var(--infoW,340px) + 14px)}
 }
 @media (max-width:700px){
@@ -183,22 +189,7 @@ a{color:#1a5fb4}
 <div id="title">
   <h1>Regime Change by Five Powers, 1893–2026</h1>
   <p class="sub">Attempts by the US, USSR/Russia, Britain, France and Germany to remove foreign governments. Compare them, or pick one power for its leaders.</p>
-  <div class="key" id="keyOne">
-    <i class="sw" style="background:var(--achieved)"></i><span>Got its way</span>
-    <i class="sw" style="background:var(--partial)"></i><span>Leader removed, regime stayed</span>
-    <i class="sw" style="background:var(--failed)"></i><span>Failed</span>
-    <i class="sw" style="background:var(--ongoing)"></i><span>Under way</span>
-    <i class="sw" style="border:2px solid var(--muted)"></i><span>Overt: invasion or open force</span>
-    <i class="sw" style="border:2px dashed var(--muted)"></i><span>Covert: agents, coups, money</span>
-    <i class="sw" style="border:2px solid #e3001b"></i><span>Red outline: a case under way that year</span>
-  </div>
-  <div class="key" id="keyCompare">
-    <i class="sw" style="background:var(--muted);border-radius:50%;width:11px;height:11px"></i><span>Got its way (solid dot)</span>
-    <i class="sw" style="border:2px solid var(--muted);border-radius:50%;width:11px;height:11px"></i><span>Failed (hollow dot)</span>
-    <i class="sw" style="background:#999;opacity:.6"></i><span>Country shaded by the power that tried most there</span>
-    <i class="sw" style="border:2px solid #e3001b"></i><span>Red outline: a case under way that year</span>
-  </div>
-  <div class="key" id="keyGlobe" hidden></div>
+  <div class="key" id="key"></div>
   <div class="ctl">
     <select id="fCase" aria-label="Which cases">
       <option value="all">All cases</option>
@@ -322,6 +313,7 @@ var view = VIEW.map;
 var sel = {};             // power key -> selected
 POWERS.forEach(function(p){ sel[p.k] = true; });
 var filt = 'all';
+var off = {};             // legend entries switched off (see keyRows)
 
 var cases = CASES.map(function(r, i){ return {r:r, i:i}; });
 
@@ -331,7 +323,9 @@ function onlyPower(){ return mode === MODE.one ? selected()[0] : null; }
 function who(c){ return c.r[C.actors].filter(function(a){ return sel[a]; })[0]; }
 
 function shown(c){
-  if(!who(c)){ return false; }
+  if(!who(c) || off[c.r[C.aim]]){ return false; }
+  // Cases both overt and covert go only when both are off.
+  if(c.r[C.method] === 'both' ? off.overt && off.covert : off[c.r[C.method]]){ return false; }
   if(filt === 'all'){ return true; }
   if(filt === 'documented'){ return c.r[C.evidence] === 'documented'; }
   return c.r[C.cited].split(';').indexOf(filt) >= 0;
@@ -508,11 +502,12 @@ function fillStyle(name, Y){
   var mine = cases.filter(function(c){ return shown(c) && started(c, Y) && c.r[C.polygon] === name; });
   var last = mine[mine.length - 1];
   if(!last){ return null; }
-  var on = mine.some(function(c){ return active(c, Y); });
+  var on = mine.some(function(c){ return active(c, Y); }), red = on && !off.live;
+  if(off.shade && !red){ return null; }
   var col = mode === MODE.compare ? POWER[topPower(mine)].col : aimCol(last);
   // A case under way this year: bold red outline round the country.
-  return {color:on ? LIVE_COL : col, fillColor:col, weight:on ? 2.5 : 1, opacity:on ? 1 : 0.5,
-    fillOpacity:on ? 0.45 : (mode === MODE.compare ? 0.28 : 0.15),
+  return {color:red ? LIVE_COL : col, fillColor:col, weight:red ? 2.5 : 1, opacity:on ? 1 : 0.5,
+    fillOpacity:off.shade ? 0 : on ? 0.45 : (mode === MODE.compare ? 0.28 : 0.15),
     dashArray:mode === MODE.one && covert(last) ? '5 4' : null};
 }
 function styleFills(Y){
@@ -536,7 +531,7 @@ function topPower(list){
 function pointStyle(c, Y){
   var st = basePointStyle(c, Y);
   // Cases with no country shape (Hawaii, Russia 1917-18): red ring while under way.
-  if(st && !c.r[C.polygon] && active(c, Y)){ st.color = LIVE_COL; st.opacity = 1; st.weight = 3; }
+  if(st && !off.live && !c.r[C.polygon] && active(c, Y)){ st.color = LIVE_COL; st.opacity = 1; st.weight = 3; }
   return st;
 }
 function basePointStyle(c, Y){
@@ -731,32 +726,51 @@ function drawPowers(){
       return '<button type="button" data-k="' + p.k + '" style="--pc:' + p.col + '" aria-pressed="' + sel[p.k] + '">'
         + esc(p.name) + ' <small>' + n[p.k] + '</small></button>';
     }).join('');
-  var globe = view === VIEW.globe;
-  $('keyOne').hidden = globe || mode !== MODE.one;
-  $('keyCompare').hidden = globe || mode !== MODE.compare;
-  $('keyGlobe').hidden = !globe;
-  if(globe){ $('keyGlobe').innerHTML = globeKey(); }
+  drawKey();
 }
 
-// Globe legend: what the bar segments, height and edges mean.
-function globeKey(){
-  var segs = mode === MODE.compare
-    ? POWERS.filter(function(p){ return sel[p.k]; }).map(function(p){ return p.col; })
-    : ['achieved', 'partial', 'failed', 'ongoing'].map(function(k){ return getVar('--' + k); });
-  var swatch = '<span class="bars">' + segs.map(function(c){ return '<i style="background:' + c + '"></i>'; }).join('') + '</span>';
-  var rows = [
-    [swatch, mode === MODE.compare ? 'Bar on each target country, one segment per power (colors as the buttons)'
-      : 'Bar on each target country, one segment per outcome:'],
-    ['<i class="sw" style="border:2px solid ' + LIVE_COL + ';width:8px;height:16px"></i>', 'Red edge or outline: a case under way that year'],
-    ['<i class="sw" style="background:#999;opacity:.6"></i>', mode === MODE.compare ? 'Country shaded by the power that tried most there' : 'Country shaded by the latest outcome'],
-    ['', height === HEIGHT.attempts ? 'Height: number of attempts' : 'Height: deaths (square-root scale; shared cases split)']];
-  if(mode === MODE.one){
-    ['achieved', 'partial', 'failed', 'ongoing'].forEach(function(k){
-      rows.splice(rows.length - 3, 0, ['<i class="sw" style="background:var(--' + k + ')"></i>', AIM_TEXT[k]]);
-    });
+// Legend. Entries are switches: outcomes and methods filter the cases
+// everywhere; shading, red outlines and bars only hide that drawing.
+// Compare joins the two kinds of success, as its dots do.
+var AIMS = ['achieved', 'partial', 'failed', 'ongoing'];
+function keyRows(){
+  var globe = view === VIEW.globe, comp = mode === MODE.compare, dot = ';border-radius:50%;width:11px;height:11px';
+  function sw(css){ return '<i class="sw" style="' + css + '"></i>'; }
+  var rows = [];
+  if(globe){
+    var segs = comp ? selected().map(function(p){ return p.col; }) : AIMS.map(function(k){ return getVar('--' + k); });
+    rows.push(['bars', '<span class="bars">' + segs.map(function(c){ return '<i style="background:' + c + '"></i>'; }).join('') + '</span>',
+      'Bar on each target country, one segment per ' + (comp ? 'power (colors as the buttons)' : 'outcome')
+      + '. Height: ' + (height === HEIGHT.attempts ? 'number of attempts' : 'deaths (square-root scale; shared cases split)')]);
   }
-  return rows.map(function(r){ return (r[0] || '<span></span>') + '<span>' + r[1] + '</span>'; }).join('');
+  if(comp){
+    rows.push(['achieved partial', sw('background:var(--muted)' + dot), 'Got its way' + (globe ? '' : ' (solid dot)')],
+      ['failed', sw('border:2px solid var(--muted)' + dot), 'Failed' + (globe ? '' : ' (hollow dot)')],
+      ['ongoing', sw('background:var(--muted)' + dot), 'No result yet' + (globe ? '' : ' (solid dot)')]);
+  } else {
+    AIMS.forEach(function(k){ rows.push([k, sw('background:var(--' + k + ')'), AIM_TEXT[k]]); });
+  }
+  rows.push(['overt', sw('border:2px solid var(--muted)'), 'Overt: invasion or open force'],
+    ['covert', sw('border:2px dashed var(--muted)'), 'Covert: agents, coups, money'],
+    ['shade', sw('background:#999;opacity:.6'), comp ? 'Country shaded by the power that tried most there' : 'Country shaded by the latest outcome'],
+    ['live', sw('border:2px solid ' + LIVE_COL), 'Red outline: a case under way that year']);
+  return rows;
 }
+function anyOn(keys){ return keys.split(' ').some(function(k){ return !off[k]; }); }
+function drawKey(){
+  $('key').innerHTML = keyRows().map(function(r){
+    return '<button type="button" data-k="' + r[0] + '" aria-pressed="' + anyOn(r[0]) + '">' + r[1] + '<span>' + r[2] + '</span></button>';
+  }).join('');
+}
+$('key').onclick = function(e){
+  var b = e.target.closest('button');
+  if(!b){ return; }
+  var hide = anyOn(b.dataset.k);
+  b.dataset.k.split(' ').forEach(function(k){ off[k] = hide; });
+  b.setAttribute('aria-pressed', !hide);
+  setYear(year);
+  drawChart();
+};
 
 // Switching to One power keeps the first selected power (the US by default);
 // back to Compare selects all five.
@@ -917,7 +931,7 @@ var gProj = d3.geoOrthographic().clipAngle(90).precision(0.5);
 var gPath = d3.geoPath(gProj);
 var gGrat = d3.geoGraticule10();
 var gLayers = {};
-['sphere', 'grat', 'land', 'fills', 'pts', 'halos'].forEach(function(k){ gLayers[k] = gSvg.append('g').attr('class', k); });
+['sphere', 'grat', 'land', 'fills', 'pts', 'halos', 'me'].forEach(function(k){ gLayers[k] = gSvg.append('g').attr('class', k); });
 var gSphere = gLayers.sphere.append('path').attr('fill', '#eef1f5').attr('stroke', '#c9ced6');
 var gGratPath = gLayers.grat.append('path').attr('fill', 'none').attr('stroke', '#dde1e7').attr('stroke-width', 0.5);
 var gLand = gLayers.land.append('path').attr('fill', '#d9d9dc').attr('stroke', '#fff').attr('stroke-width', 0.5);
@@ -1021,6 +1035,33 @@ function renderGlobe(){
     g.select('.e').attr('y', -3).text(c.r[C.country] + ' ' + c.r[C.start] + ' · ' + c.r[C.actors].join(', '))
       .style('fill', mode === MODE.compare ? POWER[who(c)].col : null);
   });
+  drawMe();
+}
+
+// My location (locate.js): a button and blue dot on the map and the globe.
+var ME_ZOOM = 5;
+function mapPads(){
+  if(window.innerWidth <= PHONE_PX){ return {left:0, right:0}; }
+  return {left:$('side').offsetWidth + 20, right:info.hidden ? 0 : info.offsetWidth + 20};
+}
+var locate = locateMe(map, {pads:mapPads, zoom:function(){ return ME_ZOOM; },
+  where:function(){
+    stop();
+    var rot = G.rot.slice(), c = map.getCenter(), z = map.getZoom(), was = view;
+    return function(){ if(was === VIEW.globe){ spinTo(rot); } else { map.setView(c, z, {animate:false}); } };
+  },
+  go:function(me){
+    if(view === VIEW.globe){ spinTo([-me.lng, -me.lat, 0]); return; }
+    var p = mapPads(), c = map.project([me.lat, me.lng], ME_ZOOM).add([(p.right - p.left) / 2, 0]);
+    map.setView(map.unproject(c, ME_ZOOM), ME_ZOOM, {animate:false});
+  }});
+gEl.appendChild(locate.button());
+function drawMe(){
+  var me = locate.me, at = me && visible(me.lng, me.lat) ? [gProj([me.lng, me.lat])] : [];
+  var d = gLayers.me.selectAll('circle').data(at);
+  d.exit().remove();
+  d.enter().append('circle').attr('r', 7).attr('fill', '#1a73e8').attr('stroke', '#fff').attr('stroke-width', 3).merge(d)
+    .attr('cx', function(p){ return p[0]; }).attr('cy', function(p){ return p[1]; });
 }
 
 // Bars rise straight up the screen from their country, like columns seen
@@ -1036,11 +1077,12 @@ function lift(xy, h){
 // dead shared by two cases (Afghanistan) count once.
 function barData(Y){
   var by = {}, seen = {};
+  if(off.bars){ return []; }
   cases.forEach(function(c){
     if(!shown(c) || !started(c, Y)){ return; }
     var key = c.r[C.polygon] || c.r[C.country];
     var t = by[key] || (by[key] = {key:key, lon:c.r[C.lon], lat:c.r[C.lat], parts:{}, live:false});
-    if(active(c, Y)){ t.live = true; }
+    if(active(c, Y) && !off.live){ t.live = true; }
     var who_ = c.r[C.actors].filter(function(a){ return sel[a]; });
     var dead = (firstOfToll(c, seen) ? (c.r[C.deaths] || 0) : 0) + (c.r[C.after] || 0);
     who_.forEach(function(a){
