@@ -94,6 +94,8 @@ a{color:#1a5fb4}
 .board.all tr.more{display:table-row}
 .board button{margin-top:4px;font-size:11px;padding:2px 6px}
 #score td:first-child{font-weight:600}
+#live .lv{font-size:12px;line-height:1.5}
+#live .lv span{white-space:nowrap}
 /* Haloed death counts that appear on the map as each case starts. */
 .halo{pointer-events:none}
 .halo span{position:absolute;transform:translate(-50%,-115%);white-space:nowrap;text-align:center;transition:opacity .4s;
@@ -189,6 +191,7 @@ a{color:#1a5fb4}
   <div><div class="l">Killed in the attempts</div><div class="n" id="tDead">0</div></div>
   <div><div class="l">Killed under installed regimes</div><div class="n2" id="tAfter">0</div></div>
   <div class="att" id="tAtt"></div>
+  <div class="board" id="live"><div class="l"></div><div class="lv"></div></div>
   <div class="board" id="score"><div class="l">Scoreboard</div><table><tbody></tbody></table></div>
   <div class="board" id="party"><div class="l"></div><table><tbody></tbody></table></div>
   <div class="board" id="rank"><div class="l"></div><table><tbody></tbody></table><button type="button">Show all</button></div>
@@ -609,6 +612,19 @@ function board(id, title, rows, col, top){
   if(more){ more.hidden = !top || rows.length <= top; }
 }
 
+// Cases under way in year Y, by start year: "Haiti (US, 1915–1934)".
+function liveList(Y){
+  var on = cases.filter(function(c){ return shown(c) && active(c, Y); });
+  $('live').hidden = !on.length;
+  $('live').querySelector('.l').textContent = 'Under way in ' + Y + ' (' + on.length + ')';
+  $('live').querySelector('.lv').innerHTML = on.map(function(c){
+    var end = c.r[C.end] == null ? '' : c.r[C.end] === c.r[C.start] ? '' : c.r[C.end];
+    var col = mode === MODE.compare ? 'color-mix(in srgb,' + POWER[who(c)].col + ' 65%,var(--fg))' : 'inherit';
+    return '<span style="color:' + col + '">' + esc(c.r[C.country]) + '</span> <span class="lbl">(' + c.r[C.actors].join(', ')
+      + ', ' + c.r[C.start] + (end || c.r[C.end] == null ? '–' + end : '') + ')</span>';
+  }).join(' · ');
+}
+
 function ranked(by){ return Object.values(by).sort(function(a, b){ return b.n - a.n || b.won - a.won || b.dead - a.dead; }); }
 
 function setYear(Y){
@@ -629,6 +645,7 @@ function setYear(Y){
   $('count').textContent = 'By ' + year + ': ' + t.n + ' attempts, ' + t.live + ' under way this year · '
     + approx(t.dead + t.after) + ' dead in all';
 
+  liveList(year);
   $('score').hidden = !!one;
   $('rank').hidden = !one;
   $('party').hidden = !one || !one.parties;
@@ -823,9 +840,9 @@ if(window.ResizeObserver){ new ResizeObserver(drawChart).observe(svg); }
 //   setYear --> centerOn(year) --> spin transition --> renderGlobe()
 
 var SPIN_MS = 700;            // turn to a new case (capped by the play speed)
-var NO_SPIN_DEG = 45;         // no turn if the case is within 45° of the centre, in any
-                              // direction: the inner half (by area) of the visible disc.
-                              // Outside it, the globe turns to centre on the case.
+var NO_SPIN_DEG = 45;         // no turn while every new case is within 45° of the centre, in
+                              // any direction: the inner half (by area) of the visible disc.
+                              // Otherwise the globe turns to the middle of the year's cases.
 var GLOBE_ZOOM = [1, 6];      // wheel zoom limits
 var G = {rot:[-20, -15, 0], k:1, ready:false, feats:{}, spinning:null};
 
@@ -929,15 +946,16 @@ function renderGlobe(){
   });
 }
 
-// Turn the globe so this year's deadliest new case faces the viewer.
+// Turn the globe to the middle of this year's new cases, unless they all
+// already sit within NO_SPIN_DEG of the centre.
 function centerOn(Y){
   var fresh = cases.filter(function(c){ return shown(c) && c.r[C.start] === Y; });
   if(!fresh.length){ return; }
-  fresh.sort(function(a, b){ return ((b.r[C.deaths] || 0) + (b.r[C.after] || 0)) - ((a.r[C.deaths] || 0) + (a.r[C.after] || 0)); });
-  var lon = fresh[0].r[C.lon], lat = fresh[0].r[C.lat];
-  var gap = d3.geoDistance([lon, lat], [-G.rot[0], -G.rot[1]]) * 180 / Math.PI;
-  if(gap <= NO_SPIN_DEG){ return; }
-  spinTo([-lon, -lat, 0]);
+  var here = [-G.rot[0], -G.rot[1]];
+  var far = fresh.some(function(c){ return d3.geoDistance([c.r[C.lon], c.r[C.lat]], here) * 180 / Math.PI > NO_SPIN_DEG; });
+  if(!far){ return; }
+  var mid = d3.geoCentroid({type:'MultiPoint', coordinates:fresh.map(function(c){ return [c.r[C.lon], c.r[C.lat]]; })});
+  spinTo([-mid[0], -mid[1], 0]);
 }
 
 function spinTo(target){
