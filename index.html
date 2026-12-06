@@ -170,11 +170,13 @@ a{color:#1a5fb4}
     <i class="sw" style="background:var(--ongoing)"></i><span>Under way</span>
     <i class="sw" style="border:2px solid var(--muted)"></i><span>Overt: invasion or open force</span>
     <i class="sw" style="border:2px dashed var(--muted)"></i><span>Covert: agents, coups, money</span>
+    <i class="sw" style="border:2px solid #e3001b"></i><span>Red outline: a case under way that year</span>
   </div>
   <div class="key" id="keyCompare">
     <i class="sw" style="background:var(--muted);border-radius:50%;width:11px;height:11px"></i><span>Got its way (solid dot)</span>
     <i class="sw" style="border:2px solid var(--muted);border-radius:50%;width:11px;height:11px"></i><span>Failed (hollow dot)</span>
     <i class="sw" style="background:#999;opacity:.6"></i><span>Country shaded by the power that tried most there</span>
+    <i class="sw" style="border:2px solid #e3001b"></i><span>Red outline: a case under way that year</span>
   </div>
   <div class="ctl">
     <select id="fCase" aria-label="Which cases">
@@ -243,6 +245,7 @@ var HALO_YEARS = 4;       // years a death count stays on the map, fading
 var SNAPS = [0.25, 0.5, 0.85];   // phone map heights a tap steps through, as a share of the screen
 var MAP_MIN = 0.15, MAP_MAX = 0.9;  // drag limits, same units
 var TAP_PX = 6;           // pointer moves less than this = a tap
+var LIVE_COL = '#e3001b';  // outline of countries with a case under way
 var RANK_TOP = 5;         // leaders listed before "Show all"
 var PHONE_PX = 700;       // phone layout at or below this width (matches the CSS)
 var SIDE_MIN = 280, SIDE_MAX = 720, SECTION_MIN = 80;   // panel resize limits, px
@@ -484,7 +487,8 @@ function fillStyle(name, Y){
   if(!last){ return null; }
   var on = mine.some(function(c){ return active(c, Y); });
   var col = mode === MODE.compare ? POWER[topPower(mine)].col : aimCol(last);
-  return {color:col, fillColor:col, weight:on ? 2 : 1, opacity:on ? 0.9 : 0.5,
+  // A case under way this year: bold red outline round the country.
+  return {color:on ? LIVE_COL : col, fillColor:col, weight:on ? 2.5 : 1, opacity:on ? 1 : 0.5,
     fillOpacity:on ? 0.45 : (mode === MODE.compare ? 0.28 : 0.15),
     dashArray:mode === MODE.one && covert(last) ? '5 4' : null};
 }
@@ -949,9 +953,11 @@ function renderGlobe(){
 }
 
 // Turn the globe to the middle of this year's new cases, unless they all
-// already sit within NO_SPIN_DEG of the centre.
+// already sit within NO_SPIN_DEG of the centre. In a year with no new
+// cases, the cases still under way pull it instead.
 function centerOn(Y){
   var fresh = cases.filter(function(c){ return shown(c) && c.r[C.start] === Y; });
+  if(!fresh.length){ fresh = cases.filter(function(c){ return shown(c) && active(c, Y); }); }
   if(!fresh.length){ return; }
   var here = [-G.rot[0], -G.rot[1]];
   var far = fresh.some(function(c){ return d3.geoDistance([c.r[C.lon], c.r[C.lat]], here) * 180 / Math.PI > NO_SPIN_DEG; });
