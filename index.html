@@ -125,6 +125,9 @@ a{color:#1a5fb4}
 /* Phone: map on top, a grab bar, then the timeline and text in one
    scrolling sheet. Drag the bar to give the map any share of the screen
    from 15% to 90%; it stays where you let go. A tap steps 25/50/85%. */
+@media (min-width:701px){
+  body:has(#info:not([hidden])) .leaflet-right{right:calc(var(--infoW,340px) + 14px)}
+}
 @media (max-width:700px){
   html,body{height:100%;overflow:hidden}
   #powers{position:static;flex:none;flex-wrap:wrap;justify-content:flex-start;padding:6px 8px;background:var(--bg);border-bottom:1px solid var(--line);pointer-events:auto}
