@@ -12,16 +12,21 @@
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/proj4leaflet@1.0.2/src/proj4leaflet.js"></script>
 <script src="locate.js"></script>
+<script src="dock.js"></script>
 <script src="data.js"></script>
 <style>
 :root{
   --bg:#fff; --fg:#1d1d1f; --muted:#5f6368; --line:#d0d0d0; --panel:rgba(255,255,255,.96);
   --achieved:#c0392b; --partial:#e67e22; --failed:#7f8c8d; --ongoing:#8e44ad;
   --overt:#3b3b44; --covert:#a5a5b0; --dead:#c0392b; --halo:#fff;
-  --panelH:190px; --mapH:50svh;
+  --panelH:190px; --mapH:50svh; --sideW:min(380px,34vw); --infoW:min(340px,32vw);
 }
+/* Docked panels: the map gets what they leave. */
+body{--leftW:var(--sideW);--rightW:0px}
+body.no-left{--leftW:0px}
+body:has(#info:not([hidden])){--rightW:var(--infoW)}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.45 -apple-system,"Segoe UI",Arial,sans-serif}
-#map{position:absolute;top:0;left:0;right:0;bottom:var(--panelH);background:#fff;z-index:0}
+#map{position:absolute;top:0;left:var(--leftW);right:var(--rightW);bottom:var(--panelH);background:#fff;z-index:0}
 #grab{display:none}
 #panel{position:absolute;left:0;right:0;bottom:0;height:var(--panelH);background:var(--panel);border-top:1px solid var(--line);display:flex;flex-direction:column;padding:6px 16px 8px;box-sizing:border-box}
 #row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -35,8 +40,9 @@ a{color:#1a5fb4}
 /* Left panel: title, legend and controls on top; tallies and rankings
    below. Each section scrolls; the divider between them and the right
    edge drag to resize. */
-#side{position:absolute;top:10px;left:10px;bottom:calc(var(--panelH) + 10px);width:var(--sideW,380px);z-index:500;display:flex;flex-direction:column;
-  background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.15);box-sizing:border-box}
+#side{position:absolute;top:0;left:0;bottom:var(--panelH);width:var(--sideW);z-index:500;display:flex;flex-direction:column;
+  background:var(--bg);border-right:1px solid var(--line);box-sizing:border-box}
+@media (min-width:701px){body.no-left #side{display:none}}
 #title{flex:none;height:var(--topH,42%);overflow:auto;padding:8px 12px;box-sizing:border-box}
 #split{flex:none;height:10px;cursor:row-resize;touch-action:none;border-top:1px solid var(--line);border-bottom:1px solid var(--line);
   background:linear-gradient(var(--muted),var(--muted)) center/36px 3px no-repeat}
@@ -65,7 +71,7 @@ a{color:#1a5fb4}
 #tally .att{font-size:12px;margin-top:6px}
 /* Top bar: mode switch, then one chip per power in its chart color.
    Compare mode: chips toggle. One-power mode: chips pick one. */
-#powers{position:absolute;top:10px;left:calc(var(--sideW,380px) + 24px);right:56px;z-index:600;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px;pointer-events:none}
+#powers{position:absolute;top:10px;left:calc(var(--leftW) + 14px);right:calc(var(--rightW) + 14px);z-index:600;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px;pointer-events:none}
 #powers button{pointer-events:auto;font:600 12px sans-serif;padding:4px 8px;border-radius:16px;border:2px solid var(--pc);background:var(--panel);color:var(--fg);box-shadow:0 1px 4px rgba(0,0,0,.15)}
 #powers button[aria-pressed="true"]{background:var(--pc);color:#fff}
 #powers button small{font-weight:400;opacity:.85}
@@ -75,7 +81,7 @@ a{color:#1a5fb4}
 #powers .mode button:first-child{border-radius:16px 0 0 16px}
 #powers .mode button:last-child{border-radius:0 16px 16px 0;border-left:0}
 @media (max-width:1100px) and (min-width:701px){
-  #powers{top:auto;bottom:calc(var(--panelH) + 10px);right:10px}
+  #powers{top:auto;bottom:calc(var(--panelH) + 24px);right:calc(var(--rightW) + 54px)}
 }
 .case .by{font-weight:600}
 /* Globe view: an SVG over the map box, same size. */
@@ -89,8 +95,8 @@ a{color:#1a5fb4}
 #globe .bar,#globe .fills path{cursor:pointer}
 /* Details panel (globe view): case popups open here, on the right; it
    scrolls on its own and its left edge drags to resize. */
-#info{position:absolute;top:52px;right:10px;bottom:calc(var(--panelH) + 10px);width:var(--infoW,340px);z-index:500;display:flex;flex-direction:column;
-  background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.15);box-sizing:border-box;font-size:13px}
+#info{position:absolute;top:0;right:0;bottom:var(--panelH);width:var(--infoW);z-index:500;display:flex;flex-direction:column;
+  background:var(--bg);border-left:1px solid var(--line);box-sizing:border-box;font-size:13px}
 #info[hidden]{display:none}
 #info .ihd{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line);font:600 11px sans-serif;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 #info .ihd button{font-size:11px;padding:2px 8px}
@@ -136,10 +142,6 @@ a{color:#1a5fb4}
 /* Phone: map on top, a grab bar, then the timeline and text in one
    scrolling sheet. Drag the bar to give the map any share of the screen
    from 15% to 90%; it stays where you let go. A tap steps 25/50/85%. */
-@media (min-width:701px){
-  body:has(#info:not([hidden])) #globe .me-btn{right:calc(var(--infoW,340px) + 24px)}
-  body:has(#info:not([hidden])) .leaflet-right{right:calc(var(--infoW,340px) + 14px)}
-}
 @media (max-width:700px){
   html,body{height:100%;overflow:hidden}
   #powers{position:static;flex:none;flex-wrap:wrap;justify-content:flex-start;padding:6px 8px;background:var(--bg);border-bottom:1px solid var(--line);pointer-events:auto}
@@ -259,8 +261,8 @@ a{color:#1a5fb4}
 //     One power: dots and fills by outcome, leaders, parties, chart overt/covert
 (function(){
 var YEAR_MIN = 1890, YEAR_MAX = 2026, START = 1893;
-var PLAY_MS = 450;        // per year while playing (flat map)
-var PLAY_MS_GLOBE = 1200; // per year while playing on the globe, so each turn can finish
+var PLAY_MS = 225;        // a year when a case starts (flat map)
+var PLAY_MS_GLOBE = 600;  // the same on the globe, so each turn can finish
 var HALO_YEARS = 4;       // years a death count stays on the map, fading
 var SNAPS = [0.25, 0.5, 0.85];   // phone map heights a tap steps through, as a share of the screen
 var MAP_MIN = 0.15, MAP_MAX = 0.9;  // drag limits, same units
@@ -365,12 +367,10 @@ var crs = new L.Proj.CRS('EPSG:8857', '+proj=eqearth +lon_0=0 +x_0=0 +y_0=0 +dat
   bounds:L.bounds([-EQ_EARTH_X, -EQ_EARTH_Y], [EQ_EARTH_X, EQ_EARTH_Y])});
 var map = L.map('map', {crs:crs, minZoom:0, maxZoom:9, zoomSnap:0.25});
 map.zoomControl.setPosition('bottomright');   // clear of the details panel
-// Open on the inhabited world, Antarctica left out, beside the left panel.
+// Open on the inhabited world, Antarctica left out.
 var WORLD = [[-56, -170], [80, 180]];
 function fitWorld(){
-  var side = document.getElementById('side');
-  var left = window.innerWidth > PHONE_PX ? side.offsetWidth + 20 : 0;
-  map.fitBounds(WORLD, {paddingTopLeft:[left, 0]});
+  map.fitBounds(WORLD);
 }
 fitWorld();
 map.attributionControl.addAttribution('Borders: Natural Earth via world-atlas · Equal Earth projection');
@@ -395,7 +395,7 @@ function radius(c){
 }
 cases.forEach(function(c){
   var m = L.circleMarker([c.r[C.lat], c.r[C.lon]], {radius:radius(c), weight:1.5});
-  m.on('mouseover click', function(e){ hoverPopup(e.latlng, c.r[C.polygon] || c.r[C.country]); });
+  m.on('mouseover click', function(e){ gTip(e, c.r[C.polygon] || c.r[C.country]); });
   pointOf[c.i] = m;
 
   var html = haloHtml(c);
@@ -426,7 +426,7 @@ fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json').then(
     var name = f.properties.name;
     if(!want[name]){ return; }
     fills[name] = L.geoJson(f, {pane:'fills', style:{opacity:0, fillOpacity:0}})
-      .on('mouseover click', function(e){ hoverPopup(e.latlng, name); })
+      .on('mouseover click', function(e){ gTip(e, name); })
       .addTo(map);
   });
   setYear(year);
@@ -583,7 +583,6 @@ function popupHtml(name){
   var mine = cases.filter(function(c){ return shown(c) && started(c, year) && (c.r[C.polygon] || c.r[C.country]) === name; });
   return mine.map(caseHtml).join('');
 }
-function hoverPopup(ll, name){ showInfo(name); }
 
 function caseHtml(c){
   var r = c.r, when = r[C.start] + (r[C.end] == null ? '–' : r[C.end] !== r[C.start] ? '–' + r[C.end] : '');
@@ -700,18 +699,29 @@ $('rank').querySelector('button').onclick = function(){
   this.textContent = all ? 'Show top ' + RANK_TOP : 'Show all';
 };
 
+var speed = dock.speed($('play'));
+dock.tab({side:'left', at:'var(--leftW)', bottom:'var(--panelH)', off:'no-left'});
+
+// Quiet years, when no case starts, go by twice as fast.
+function wait(){
+  var ms = view === VIEW.globe ? PLAY_MS_GLOBE : PLAY_MS;
+  return (cases.some(function(c){ return c.r[C.start] === year && shown(c); }) ? ms : ms / 2) / speed();
+}
+
 function play(){
   if(timer){ stop(); return; }
   if(year >= YEAR_MAX){ setYear(YEAR_MIN); }
   $('play').innerHTML = '&#10074;&#10074; Pause';
-  timer = setInterval(function(){
-    if(year >= YEAR_MAX){ stop(); return; }
-    setYear(year + 1);
-  }, view === VIEW.globe ? PLAY_MS_GLOBE : PLAY_MS);
+  timer = setTimeout(step, wait());
+}
+function step(){
+  if(year >= YEAR_MAX){ stop(); return; }
+  setYear(year + 1);
+  timer = setTimeout(step, wait());
 }
 
 function stop(){
-  clearInterval(timer); timer = null;
+  clearTimeout(timer); timer = null;
   $('play').innerHTML = '&#9654; Play';
 }
 
@@ -967,15 +977,12 @@ function loadGlobe(){
   });
 }
 
-// Fit the globe to the free part of the map box (right of the desktop panel).
+// Fit the globe to the map box.
 function sizeGlobe(){
   var w = gEl.clientWidth, h = gEl.clientHeight;
-  var desk = window.innerWidth > PHONE_PX;
-  var left = desk ? $('side').offsetWidth + 20 : 0;
-  var right = desk && !info.hidden ? info.offsetWidth + 20 : 0;
-  var r = Math.min(w - left - right, h) / 2 * 0.92;
+  var r = Math.min(w, h) / 2 * 0.92;
   gSvg.attr('width', w).attr('height', h);
-  gProj.translate([left + (w - left - right) / 2, h / 2]).scale(r * G.k).rotate(G.rot);
+  gProj.translate([w / 2, h / 2]).scale(r * G.k).rotate(G.rot);
 }
 
 function visible(lon, lat){
@@ -1058,11 +1065,7 @@ function renderGlobe(){
 
 // My location (locate.js): a button and blue dot on the map and the globe.
 var ME_ZOOM = 5;
-function mapPads(){
-  if(window.innerWidth <= PHONE_PX){ return {left:0, right:0}; }
-  return {left:$('side').offsetWidth + 20, right:info.hidden ? 0 : info.offsetWidth + 20};
-}
-var locate = locateMe(map, {pads:mapPads, zoom:function(){ return ME_ZOOM; },
+var locate = locateMe(map, {zoom:function(){ return ME_ZOOM; },
   where:function(){
     stop();
     var rot = G.rot.slice(), c = map.getCenter(), z = map.getZoom(), was = view;
@@ -1070,8 +1073,7 @@ var locate = locateMe(map, {pads:mapPads, zoom:function(){ return ME_ZOOM; },
   },
   go:function(me){
     if(view === VIEW.globe){ spinTo([-me.lng, -me.lat, 0]); return; }
-    var p = mapPads(), c = map.project([me.lat, me.lng], ME_ZOOM).add([(p.right - p.left) / 2, 0]);
-    map.setView(map.unproject(c, ME_ZOOM), ME_ZOOM, {animate:false});
+    map.setView([me.lat, me.lng], ME_ZOOM, {animate:false});
   }});
 gEl.appendChild(locate.button());
 function drawMe(){
@@ -1154,7 +1156,7 @@ function spinTo(target){
   if(target[0] - from[0] > 180){ from[0] += 360; }
   if(from[0] - target[0] > 180){ from[0] -= 360; }
   turn = d3.interpolate(from, target);
-  gSvg.interrupt().transition().duration(Math.min(SPIN_MS, PLAY_MS_GLOBE * 0.9)).ease(d3.easeCubicInOut)
+  gSvg.interrupt().transition().duration(Math.min(SPIN_MS, PLAY_MS_GLOBE * 0.9 / speed())).ease(d3.easeCubicInOut)
     .tween('spin', function(){ return function(t){ G.rot = turn(t); renderGlobe(); }; });
 }
 
@@ -1175,7 +1177,9 @@ gEl.addEventListener('wheel', function(e){
 // right, which scrolls with the wheel without zooming. The globe re-centres
 // in the space left between the two panels when it opens or closes.
 var info = $('info');
-function gTip(e, name){ showInfo(name); }
+// Opening the panel moves the map, so only a click opens it. Once it is
+// open, pointing at a country is enough.
+function gTip(e, name){ if(e.type === 'click' || !info.hidden){ showInfo(name); } }
 function showInfo(name){
   var html = popupHtml(name);
   if(!html){ return; }
@@ -1231,7 +1235,7 @@ dragger($('split'), function(e){
 });
 dragger($('edge'), function(e){
   if(!e){ base.w = side.offsetWidth; return; }
-  var w = Math.max(SIDE_MIN, Math.min(Math.min(SIDE_MAX, window.innerWidth - 300), base.w + e.clientX - base.x0));
+  var w = Math.max(SIDE_MIN, Math.min(Math.min(SIDE_MAX, window.innerWidth - (info.hidden ? 0 : info.offsetWidth) - 300), base.w + e.clientX - base.x0));
   root.style.setProperty('--sideW', w + 'px');
 });
 dragger($('infoEdge'), function(e){
@@ -1309,7 +1313,7 @@ grab.addEventListener('keydown', function(e){
   if(e.key === 'ArrowDown'){ e.preventDefault(); snapTo(Math.min(SNAPS.length - 1, snap + 1)); }
 });
 // Leaflet must re-measure whenever the map's box changes size.
-if(window.ResizeObserver){ new ResizeObserver(function(){ map.invalidateSize({pan:false}); }).observe($('map')); }
+if(window.ResizeObserver){ new ResizeObserver(function(){ map.invalidateSize(window.innerWidth > PHONE_PX ? {animate:false} : {pan:false}); }).observe($('map')); }
 
 // --- About ----------------------------------------------------------
 
