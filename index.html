@@ -46,8 +46,14 @@ a{color:#1a5fb4}
 #title .sub{font-size:12px;color:var(--muted);margin:0 0 6px}
 .key{display:grid;gap:3px;font-size:12px;margin:4px 0}
 .key button{display:flex;gap:8px;align-items:center;padding:1px 0;border:0;background:none;color:inherit;font-size:12px;text-align:left;cursor:pointer}
-.key button .sw,.key button .bars{flex:none}
+.key .sw,.key .bars{flex:none}
 .key button[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
+/* Layer list: a checkbox per layer; its categories fold away while it is off. */
+.lay label{display:flex;gap:7px;align-items:center;min-height:26px;font-size:13px;cursor:pointer}
+.lay input{flex:none;width:16px;height:16px;margin:0}
+.lay .cats{margin:0 0 4px 23px}
+.lay label:has(input:not(:checked))+.cats{display:none}
+@media (max-width:700px){.lay label{min-height:36px}}
 .board[hidden]{display:none}
 .sw{width:14px;height:10px;border-radius:2px;display:inline-block;box-sizing:border-box}
 #title .ctl{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
@@ -323,7 +329,7 @@ function onlyPower(){ return mode === MODE.one ? selected()[0] : null; }
 function who(c){ return c.r[C.actors].filter(function(a){ return sel[a]; })[0]; }
 
 function shown(c){
-  if(!who(c) || off[c.r[C.aim]]){ return false; }
+  if(off.cases || !who(c) || off[c.r[C.aim]]){ return false; }
   // Cases both overt and covert go only when both are off.
   if(c.r[C.method] === 'both' ? off.overt && off.covert : off[c.r[C.method]]){ return false; }
   if(filt === 'all'){ return true; }
@@ -529,6 +535,7 @@ function topPower(list){
 // Compare: power color, solid if it got its way, hollow if it failed.
 // One power: outcome color, dashed if covert.
 function pointStyle(c, Y){
+  if(off.dots){ return null; }
   var st = basePointStyle(c, Y);
   // Cases with no country shape (Hawaii, Russia 1917-18): red ring while under way.
   if(st && !off.live && !c.r[C.polygon] && active(c, Y)){ st.color = LIVE_COL; st.opacity = 1; st.weight = 3; }
@@ -561,7 +568,7 @@ function styleHalos(Y){
     var h = haloOf[c.i];
     if(!h){ return; }
     var age = Y - c.r[C.start];
-    if(!shown(c) || age < 0 || age >= HALO_YEARS){ halos.removeLayer(h); return; }
+    if(off.tolls || !shown(c) || age < 0 || age >= HALO_YEARS){ halos.removeLayer(h); return; }
     halos.addLayer(h);
     h.setZIndexOffset(-age * 100);
     var el = h.getElement();
@@ -729,14 +736,14 @@ function drawPowers(){
   drawKey();
 }
 
-// Legend. Entries are switches: outcomes and methods filter the cases
-// everywhere; shading, red outlines and bars only hide that drawing.
+// Layer list. Attempts and its categories (outcomes, methods) filter the
+// cases everywhere; the other layers only hide that drawing.
 // Compare joins the two kinds of success, as its dots do.
 var AIMS = ['achieved', 'partial', 'failed', 'ongoing'];
 function keyRows(){
   var globe = view === VIEW.globe, comp = mode === MODE.compare, dot = ';border-radius:50%;width:11px;height:11px';
   function sw(css){ return '<i class="sw" style="' + css + '"></i>'; }
-  var rows = [];
+  var cats = [], rows = [];
   if(globe){
     var segs = comp ? selected().map(function(p){ return p.col; }) : AIMS.map(function(k){ return getVar('--' + k); });
     rows.push(['bars', '<span class="bars">' + segs.map(function(c){ return '<i style="background:' + c + '"></i>'; }).join('') + '</span>',
@@ -744,24 +751,35 @@ function keyRows(){
       + '. Height: ' + (height === HEIGHT.attempts ? 'number of attempts' : 'deaths (square-root scale; shared cases split)')]);
   }
   if(comp){
-    rows.push(['achieved partial', sw('background:var(--muted)' + dot), 'Got its way' + (globe ? '' : ' (solid dot)')],
+    cats.push(['achieved partial', sw('background:var(--muted)' + dot), 'Got its way' + (globe ? '' : ' (solid dot)')],
       ['failed', sw('border:2px solid var(--muted)' + dot), 'Failed' + (globe ? '' : ' (hollow dot)')],
       ['ongoing', sw('background:var(--muted)' + dot), 'No result yet' + (globe ? '' : ' (solid dot)')]);
   } else {
-    AIMS.forEach(function(k){ rows.push([k, sw('background:var(--' + k + ')'), AIM_TEXT[k]]); });
+    AIMS.forEach(function(k){ cats.push([k, sw('background:var(--' + k + ')'), AIM_TEXT[k]]); });
   }
-  rows.push(['overt', sw('border:2px solid var(--muted)'), 'Overt: invasion or open force'],
-    ['covert', sw('border:2px dashed var(--muted)'), 'Covert: agents, coups, money'],
-    ['shade', sw('background:#999;opacity:.6'), comp ? 'Country shaded by the power that tried most there' : 'Country shaded by the latest outcome'],
-    ['live', sw('border:2px solid ' + LIVE_COL), 'Red outline: a case under way that year']);
-  return rows;
+  cats.push(['overt', sw('border:2px solid var(--muted)'), 'Overt: invasion or open force'],
+    ['covert', sw('border:2px dashed var(--muted)'), 'Covert: agents, coups, money']);
+  if(!globe){ rows.push(['dots', sw('background:var(--muted)' + dot), 'Dot on each attempt']); }
+  rows.push(['shade', sw('background:#999;opacity:.6'), comp ? 'Country shaded by the power that tried most there' : 'Country shaded by the latest outcome'],
+    ['live', sw('border:2px solid ' + LIVE_COL), 'Red outline: a case under way that year'],
+    ['tolls', '', 'Death tolls of recent cases']);
+  return {cats:cats, rows:rows};
 }
 function anyOn(keys){ return keys.split(' ').some(function(k){ return !off[k]; }); }
 function drawKey(){
-  $('key').innerHTML = keyRows().map(function(r){
+  var k = keyRows();
+  function layer(r, cats){
+    return '<div class="lay"><label><input type="checkbox" data-layer="' + r[0] + '"' + (off[r[0]] ? '' : ' checked') + '>' + r[1] + '<span>' + r[2] + '</span></label>' + (cats || '') + '</div>';
+  }
+  $('key').innerHTML = layer(['cases', '', 'Attempts'], '<div class="cats">' + k.cats.map(function(r){
     return '<button type="button" data-k="' + r[0] + '" aria-pressed="' + anyOn(r[0]) + '">' + r[1] + '<span>' + r[2] + '</span></button>';
-  }).join('');
+  }).join('') + '</div>') + k.rows.map(function(r){ return layer(r); }).join('');
 }
+$('key').onchange = function(e){
+  off[e.target.dataset.layer] = !e.target.checked;
+  setYear(year);
+  drawChart();
+};
 $('key').onclick = function(e){
   var b = e.target.closest('button');
   if(!b){ return; }
@@ -1016,7 +1034,7 @@ function renderGlobe(){
   // Death counts for recent cases, as on the flat map.
   var hs = cases.filter(function(c){
     var age = year - c.r[C.start];
-    return shown(c) && age >= 0 && age < HALO_YEARS && (c.r[C.deaths] || c.r[C.after]) && visible(c.r[C.lon], c.r[C.lat]);
+    return !off.tolls && shown(c) && age >= 0 && age < HALO_YEARS && (c.r[C.deaths] || c.r[C.after]) && visible(c.r[C.lon], c.r[C.lat]);
   });
   var t = gLayers.halos.selectAll('g').data(hs, function(c){ return c.i; });
   t.exit().remove();
