@@ -125,6 +125,10 @@ a{color:#1a5fb4}
 .board td.num{text-align:right;font-variant-numeric:tabular-nums}
 .board td.bar{width:60px}
 .board td.bar i{display:block;height:7px;border-radius:2px}
+.blocks,.blocks span{display:flex}
+.blocks{gap:1px}
+.blocks span{flex:1}
+.board td.bar .blocks i{flex:1;height:9px;border-radius:0}
 .board tr.more{display:none}
 .board.all tr.more{display:table-row}
 .board button{margin-top:4px;font-size:11px;padding:2px 6px}
@@ -632,8 +636,9 @@ function tally(Y, group){
     if(won(c)){ t.won++; }
     if(active(c, Y)){ t.live++; }
     (group ? group(c) : []).forEach(function(k){
-      var g = t.by[k] || (t.by[k] = {name:k, n:0, won:0, dead:0, known:false});
+      var g = t.by[k] || (t.by[k] = {name:k, n:0, won:0, dead:0, known:false, cases:[]});
       g.n++; g.dead += d + a;
+      g.cases.push(c);
       g.known = g.known || c.r[C.deaths] != null || c.r[C.after] != null;
       if(won(c)){ g.won++; }
     });
@@ -641,9 +646,19 @@ function tally(Y, group){
   return t;
 }
 
+// One block per attempt, oldest first, in the color of the power behind it.
+// Two powers share a block.
+function blockBar(g, max){
+  return '<span class="blocks" style="width:' + (g.n / max * 100) + '%">' + g.cases.slice().sort(function(a, b){ return a.r[C.start] - b.r[C.start]; }).map(function(c){
+    var by = c.r[C.actors].filter(function(a){ return sel[a]; });
+    return '<span title="' + c.r[C.start] + ': ' + esc(by.map(function(a){ return POWER[a].name; }).join(' and ')) + '">' + by.map(function(a){ return '<i style="background:' + POWER[a].col + '"></i>'; }).join('') + '</span>';
+  }).join('') + '</span>';
+}
+
 // A ranked table: name, bar, tries, won, dead. `col` colors a row's name and
 // bar; `wins` heads the third figure. A dash means no death figure at all.
 function board(id, title, rows, col, top, wins){
+  var blocks = id === 'targets';
   var box = $(id), max = rows.length ? rows[0].n : 1;
   box.querySelector('.l').textContent = title;
   box.querySelector('tbody').innerHTML = '<tr class="lbl"><td></td><td></td><td class="num">tries</td><td class="num">' + (wins || 'won') + '</td><td class="num">dead</td></tr>'
@@ -651,7 +666,7 @@ function board(id, title, rows, col, top, wins){
       var c = col(g.name);
       // Names blend toward the text color so dark reds and blues stay readable on a dark panel.
       return '<tr' + (top && i >= top ? ' class="more"' : '') + '><td style="color:color-mix(in srgb,' + c + ' 65%,var(--fg))">' + (i + 1) + '. ' + esc(g.label || g.name) + '</td>'
-        + '<td class="bar"><i style="width:' + (g.n / max * 100) + '%;background:' + c + '"></i></td>'
+        + '<td class="bar">' + (blocks ? blockBar(g, max) : '<i style="width:' + (g.n / max * 100) + '%;background:' + c + '"></i>') + '</td>'
         + '<td class="num">' + g.n + '</td><td class="num">' + g.won + '</td><td class="num">' + (g.dead ? approx(g.dead) : g.known ? '0' : '–') + '</td></tr>';
     }).join('');
   var more = box.querySelector('button');
@@ -710,7 +725,7 @@ function setYear(Y){
   // By country targeted. An attempt by two powers counts once here.
   var hit = tally(year, function(c){ return [SAME_LAND[c.r[C.country]] || c.r[C.country]]; });
   $('targets').hidden = !hit.n;
-  board('targets', 'Attempts against each country (' + Object.keys(hit.by).length + ')', ranked(hit.by), function(){ return 'var(--dead)'; }, TARGET_TOP, 'removed');
+  board('targets', 'Attempts against each country (' + Object.keys(hit.by).length + ')', ranked(hit.by), function(){ return 'var(--fg)'; }, TARGET_TOP, 'removed');
   if(view === VIEW.globe){ centerOn(year); renderGlobe(); }
   refreshInfo();
   cursor();
