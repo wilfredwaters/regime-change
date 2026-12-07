@@ -230,6 +230,7 @@ a{color:#1a5fb4}
   <div class="board" id="score"><div class="l">Scoreboard</div><table><tbody></tbody></table></div>
   <div class="board" id="party"><div class="l"></div><table><tbody></tbody></table></div>
   <div class="board" id="rank"><div class="l"></div><table><tbody></tbody></table><button type="button">Show all</button></div>
+  <div class="board" id="targets"><div class="l"></div><table><tbody></tbody></table><button type="button">Show all</button></div>
 </div>
 <div id="edge" role="separator" aria-orientation="vertical" aria-label="Drag to resize the panel" tabindex="0"></div>
 </div>
@@ -281,6 +282,8 @@ var SNAPS = [0.25, 0.5, 0.85];   // phone map heights a tap steps through, as a 
 var MAP_MIN = 0.15, MAP_MAX = 0.9;  // drag limits, same units
 var TAP_PX = 6;           // pointer moves less than this = a tap
 var LIVE_COL = '#e3001b';  // outline of countries with a case under way
+var TARGET_TOP = 10;      // targeted countries listed before "Show all"
+var SAME_LAND = {'Congo (Léopoldville)':'DR Congo', Zaire:'DR Congo'};   // one country, two names
 var RANK_TOP = 5;         // leaders listed before "Show all"
 var PHONE_PX = 700;       // phone layout at or below this width (matches the CSS)
 var SIDE_MIN = 280, SIDE_MAX = 720, SECTION_MIN = 80;   // panel resize limits, px
@@ -629,25 +632,27 @@ function tally(Y, group){
     if(won(c)){ t.won++; }
     if(active(c, Y)){ t.live++; }
     (group ? group(c) : []).forEach(function(k){
-      var g = t.by[k] || (t.by[k] = {name:k, n:0, won:0, dead:0});
+      var g = t.by[k] || (t.by[k] = {name:k, n:0, won:0, dead:0, known:false});
       g.n++; g.dead += d + a;
+      g.known = g.known || c.r[C.deaths] != null || c.r[C.after] != null;
       if(won(c)){ g.won++; }
     });
   });
   return t;
 }
 
-// A ranked table: name, bar, tries, won, dead. `col` colors a row's name and bar.
-function board(id, title, rows, col, top){
+// A ranked table: name, bar, tries, won, dead. `col` colors a row's name and
+// bar; `wins` heads the third figure. A dash means no death figure at all.
+function board(id, title, rows, col, top, wins){
   var box = $(id), max = rows.length ? rows[0].n : 1;
   box.querySelector('.l').textContent = title;
-  box.querySelector('tbody').innerHTML = '<tr class="lbl"><td></td><td></td><td class="num">tries</td><td class="num">won</td><td class="num">dead</td></tr>'
+  box.querySelector('tbody').innerHTML = '<tr class="lbl"><td></td><td></td><td class="num">tries</td><td class="num">' + (wins || 'won') + '</td><td class="num">dead</td></tr>'
     + rows.map(function(g, i){
       var c = col(g.name);
       // Names blend toward the text color so dark reds and blues stay readable on a dark panel.
       return '<tr' + (top && i >= top ? ' class="more"' : '') + '><td style="color:color-mix(in srgb,' + c + ' 65%,var(--fg))">' + (i + 1) + '. ' + esc(g.label || g.name) + '</td>'
         + '<td class="bar"><i style="width:' + (g.n / max * 100) + '%;background:' + c + '"></i></td>'
-        + '<td class="num">' + g.n + '</td><td class="num">' + g.won + '</td><td class="num">' + (g.dead ? approx(g.dead) : '0') + '</td></tr>';
+        + '<td class="num">' + g.n + '</td><td class="num">' + g.won + '</td><td class="num">' + (g.dead ? approx(g.dead) : g.known ? '0' : '–') + '</td></tr>';
     }).join('');
   var more = box.querySelector('button');
   if(more){ more.hidden = !top || rows.length <= top; }
@@ -702,15 +707,21 @@ function setYear(Y){
       board('party', 'Attempts begun, by party', ranked(pt.by), function(k){ return PARTY_COL[k] || '#888'; });
     }
   }
+  // By country targeted. An attempt by two powers counts once here.
+  var hit = tally(year, function(c){ return [SAME_LAND[c.r[C.country]] || c.r[C.country]]; });
+  $('targets').hidden = !hit.n;
+  board('targets', 'Attempts against each country (' + Object.keys(hit.by).length + ')', ranked(hit.by), function(){ return 'var(--dead)'; }, TARGET_TOP, 'removed');
   if(view === VIEW.globe){ centerOn(year); renderGlobe(); }
   refreshInfo();
   cursor();
 }
 
-$('rank').querySelector('button').onclick = function(){
-  var all = $('rank').classList.toggle('all');
-  this.textContent = all ? 'Show top ' + RANK_TOP : 'Show all';
-};
+[['rank', RANK_TOP], ['targets', TARGET_TOP]].forEach(function(b){
+  $(b[0]).querySelector('button').onclick = function(){
+    var all = $(b[0]).classList.toggle('all');
+    this.textContent = all ? 'Show top ' + b[1] : 'Show all';
+  };
+});
 
 var speed = dock.speed($('play'));
 dock.tab({side:'left', at:'var(--leftW)', bottom:'var(--panelH)', off:'no-left'});
