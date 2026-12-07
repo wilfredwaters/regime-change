@@ -101,6 +101,14 @@ a{color:#1a5fb4}
 #info .ihd{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line);font:600 11px sans-serif;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 #info .ihd button{font-size:11px;padding:2px 8px}
 #info .ibd{flex:1;min-height:0;overflow:auto;padding:8px 12px}
+/* While playing: a full-height feed, with the year's deadliest case pinned. */
+#pin{display:none}
+.live #info{bottom:0}
+.live #panel{right:var(--infoW)}
+.live #pin{display:block;flex:none;max-height:60%;overflow:auto;padding:8px 12px;box-sizing:border-box;border-bottom:3px solid var(--dead)}
+.live #pin .case{margin:0;padding:0;border:0;font-size:14px}
+.live #info .ibd{overflow-anchor:none}
+.live #info h3{font-size:13px;margin:12px 0 4px;color:var(--muted)}
 #infoEdge{position:absolute;top:0;bottom:0;left:-5px;width:10px;cursor:col-resize;touch-action:none}
 #infoEdge:hover,#infoEdge:focus{outline:none;background-color:color-mix(in srgb,var(--muted) 25%,transparent)}
 #key .bars{display:inline-flex;flex-direction:column;width:8px;height:22px;border-radius:2px;overflow:hidden}
@@ -158,6 +166,10 @@ a{color:#1a5fb4}
   #split,#edge,#infoEdge{display:none}
   #info{position:static;width:auto;border:0;border-radius:0;box-shadow:none;border-bottom:1px solid var(--line)}
   #info .ibd{overflow:visible}
+  .live #sheet{overflow-anchor:none}
+  .live #chart{display:none}
+  .live #panel{height:auto}
+  .live #pin{max-height:none}
   #tally{order:1;overflow:visible;padding:10px 16px 0;display:flex;gap:18px;align-items:baseline;flex-wrap:wrap}
   #title{order:2;height:auto;overflow:visible;padding:10px 16px 24px}
   .board{flex-basis:100%}
@@ -190,6 +202,7 @@ a{color:#1a5fb4}
 
 <div id="info" hidden>
   <div class="ihd"><span>Details</span><button type="button" id="infoClose" aria-label="Close details">Close</button></div>
+  <div id="pin"></div>
   <div class="ibd"></div>
   <div id="infoEdge" role="separator" aria-orientation="vertical" aria-label="Drag to resize the details panel" tabindex="0"></div>
 </div>
@@ -246,7 +259,7 @@ a{color:#1a5fb4}
   <h3>Leaders and parties</h3>
   <p>Each case is credited to the head of government when it began: the US president, the British prime minister, the Soviet or Russian leader, the French head of government (the president from 1959) and the German chancellor. So the Bay of Pigs counts for Kennedy, though Eisenhower planned it, and Georgia 2008 for Medvedev, though Putin was prime minister. Someone who took over late in a year counts from the next. Trump's two terms count as one. Parties are shown for the US, Britain and France; the USSR and Nazi Germany were one-party states. "Won" counts cases where the target was removed; "dead" adds both death figures.</p>
   <h3>Globe</h3>
-  <p>On the globe, a bar rises from each target country, drawn straight up the screen so it reads wherever the country sits. Its segments stack the powers that tried to overthrow it (in One power, the outcomes), so a tall many-colored bar is a country many powers went after. Switch the height between attempts (one step per attempt) and deaths (square-root scale, so smaller tolls stay visible). A case run by two powers counts as a full attempt for each, but its dead are split between them. A red edge marks a case under way that year.</p>
+  <p>On the globe, a bar rises from each target country, drawn straight up the screen so it reads wherever the country sits. Its segments stack the powers that tried to overthrow it (in One power, the outcomes), so a tall many-colored bar is a country many powers went after. Switch the height between attempts (one step per attempt) and deaths (square-root scale, so smaller tolls stay visible). A case run by two powers counts as a full attempt for each, but its dead are split between them. A red edge marks a case under way that year. While playing, the panel on the right lists every attempt as it begins. The deadliest begun that year is pinned on top, counting deaths in the attempt and under the regime it installed.</p>
   <h3>Chart</h3>
   <p>Above the line: attempts under way each year, by power in Compare and overt (dark) or covert (light) in One power. Below: deaths in the attempts, spread over the years each one lasted. For the US alone, a thin band marks the party in the White House.</p>
   <p>Projection: Equal Earth, the equal-area world map endorsed by the UN General Assembly in September 2026, so countries keep their true relative size. Borders: Natural Earth via world-atlas.</p>
@@ -712,6 +725,7 @@ function play(){
   if(timer){ stop(); return; }
   if(year >= YEAR_MAX){ setYear(YEAR_MIN); }
   $('play').innerHTML = '&#10074;&#10074; Pause';
+  startFeed();
   timer = setTimeout(step, wait());
 }
 function step(){
@@ -721,8 +735,10 @@ function step(){
 }
 
 function stop(){
+  if(!timer){ return; }
   clearTimeout(timer); timer = null;
   $('play').innerHTML = '&#9654; Play';
+  endFeed();
 }
 
 // --- Top bar: mode switch and power chips ---------------------------
@@ -1179,10 +1195,11 @@ gEl.addEventListener('wheel', function(e){
 var info = $('info');
 // Opening the panel moves the map, so only a click opens it. Once it is
 // open, pointing at a country is enough.
-function gTip(e, name){ if(e.type === 'click' || !info.hidden){ showInfo(name); } }
+function gTip(e, name){ if(e.type === 'click' || !info.hidden && !timer){ showInfo(name); } }
 function showInfo(name){
   var html = popupHtml(name);
   if(!html){ return; }
+  stop();
   info.querySelector('.ibd').innerHTML = html;
   info.querySelector('.ihd span').textContent = name;
   if(info.hidden){ info.hidden = false; renderGlobe(); }
@@ -1190,10 +1207,52 @@ function showInfo(name){
 // Keep an open panel in step with the year, powers and case filter.
 function refreshInfo(){
   if(info.hidden){ return; }
+  if(feeding()){ feed(); return; }
   var name = info.querySelector('.ihd span').textContent;
   info.querySelector('.ibd').innerHTML = popupHtml(name) || '<p class="lbl">No cases here by ' + year + ' for the powers shown.</p>';
 }
-$('infoClose').onclick = function(){ info.hidden = true; renderGlobe(); };
+
+// The feed, while playing: every case begun so far in full, newest year
+// first. The deadliest case begun in a year is pinned on top until a later
+// year has one. Deaths: in the attempt plus under the regime it installed.
+//
+//   Play --> startFeed() --> feed() each year --> stop() --> endFeed():
+//   the pinned case's country stays open as an ordinary details panel
+var pinned = null;
+function feeding(){ return document.body.classList.contains('live'); }
+function allDead(c){ return (c.r[C.deaths] || 0) + (c.r[C.after] || 0); }
+function startFeed(){
+  document.body.classList.add('live');
+  info.hidden = false;
+  info.querySelector('.ihd span').textContent = 'Attempts as they begin';
+  $('sheet').scrollTop = info.querySelector('.ibd').scrollTop = 0;
+  feed();
+}
+function endFeed(){
+  if(!feeding()){ return; }
+  document.body.classList.remove('live');
+  if(pinned){ showInfo(pinned.r[C.polygon] || pinned.r[C.country]); } else { info.hidden = true; }
+}
+function feed(){
+  var years = d3.groups(cases.filter(function(c){ return shown(c) && started(c, year); }), function(c){ return c.r[C.start]; })
+    .sort(function(a, b){ return b[0] - a[0]; });
+  years.forEach(function(g){ g[1].sort(function(a, b){ return allDead(b) - allDead(a); }); });
+  pinned = years.length ? years[0][1][0] : null;
+
+  // New cases go in above. A reader who has scrolled down keeps their place.
+  var list = info.querySelector('.ibd'), box = window.innerWidth <= PHONE_PX ? $('sheet') : list;
+  var below = box.scrollTop ? box.scrollHeight - box.scrollTop : 0;
+  var most = pinned && years[0][1].length > 1 && allDead(pinned);
+  $('pin').innerHTML = pinned ? '<div class="lbl">' + (most ? 'Deadliest begun in ' : 'Begun in ') + years[0][0] + '</div>' + caseHtml(pinned) : 'No attempts yet.';
+  list.innerHTML = years.map(function(g){
+    var rest = g[1].filter(function(c){ return c !== pinned; });
+    return rest.length ? '<h3>' + g[0] + '</h3>' + rest.map(caseHtml).join('') : '';
+  }).join('');
+  box.scrollTop = below ? box.scrollHeight - below : 0;
+}
+
+// Closing the feed while playing keeps it away until the next Play.
+$('infoClose').onclick = function(){ document.body.classList.remove('live'); info.hidden = true; renderGlobe(); };
 
 function setViewMode(v){
   var playing = !!timer;
