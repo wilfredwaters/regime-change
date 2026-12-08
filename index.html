@@ -123,7 +123,9 @@ a{color:#1a5fb4}
 .board table{border-collapse:collapse;width:100%}
 .board td{padding:1px 4px 1px 0;white-space:nowrap}
 .board td.num{text-align:right;font-variant-numeric:tabular-nums}
-.board td.bar{width:60px}
+.board td.bar{min-width:60px}
+/* The name takes what the other columns leave, and is cut short to fit. */
+.board td.name{width:100%;max-width:0;overflow:hidden;text-overflow:ellipsis}
 .board td.bar i{display:block;height:7px;border-radius:2px}
 .blocks,.blocks span{display:flex}
 .blocks{gap:1px}
@@ -665,7 +667,7 @@ function board(id, title, rows, col, top, wins){
     + rows.map(function(g, i){
       var c = col(g.name);
       // Names blend toward the text color so dark reds and blues stay readable on a dark panel.
-      return '<tr' + (top && i >= top ? ' class="more"' : '') + '><td style="color:color-mix(in srgb,' + c + ' 65%,var(--fg))">' + (i + 1) + '. ' + esc(g.label || g.name) + '</td>'
+      return '<tr' + (top && i >= top ? ' class="more"' : '') + '><td class="name" title="' + esc(g.label || g.name) + '" style="color:color-mix(in srgb,' + c + ' 65%,var(--fg))">' + (i + 1) + '. ' + esc(g.label || g.name) + '</td>'
         + '<td class="bar">' + (blocks ? blockBar(g, max) : '<i style="width:' + (g.n / max * 100) + '%;background:' + c + '"></i>') + '</td>'
         + '<td class="num">' + g.n + '</td><td class="num">' + g.won + '</td><td class="num">' + (g.dead ? approx(g.dead) : g.known ? '0' : '–') + '</td></tr>';
     }).join('');
