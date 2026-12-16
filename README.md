@@ -23,3 +23,10 @@ Death figures are best estimates with ranges, all sides counted; see the map's A
     python3 tools/build.py   # data/cases.csv -> data.js
 
 Static page: Leaflet, Esri base map, Natural Earth borders via world-atlas.
+
+## Details and tour
+
+Click a country to keep its attempts in the right panel; click it again,
+or the open map, to let go. Cases under way in the year shown are marked;
+ended ones fade. "Take the tour" walks through each control (`tour.js`,
+shared by every GIS for Equity app; steps in `tour-steps.js`).

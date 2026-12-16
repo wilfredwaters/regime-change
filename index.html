@@ -14,6 +14,8 @@
 <script src="locate.js"></script>
 <script src="dock.js"></script>
 <script src="data.js"></script>
+<script src="tour.js" defer></script>
+<script src="tour-steps.js" defer></script>
 <style>
 :root{
   --bg:#fff; --fg:#1d1d1f; --muted:#5f6368; --line:#d0d0d0; --panel:rgba(255,255,255,.96);
@@ -149,6 +151,9 @@ a{color:#1a5fb4}
 #about h2{font:700 20px Georgia,serif;margin:0 0 8px}#about h3{font-size:15px;margin:16px 0 4px}
 .leaflet-popup-content{font-size:13px;max-height:300px;overflow:auto}
 .case{margin:0 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.case.now{border-left:3px solid var(--dead);padding-left:8px}
+.case.later{opacity:.55}
+#info .keep{margin:4px 0 8px}
 .case:last-child{border:0}
 .lbl{color:var(--muted)}
 .tag{display:inline-block;font:600 10px sans-serif;text-transform:uppercase;letter-spacing:.04em;padding:1px 5px;border-radius:3px;color:#fff;margin-right:3px}
@@ -225,7 +230,7 @@ a{color:#1a5fb4}
       <option value="W">Weiner, NYT Dec 2026</option>
       <option value="documented">Documented only</option>
     </select>
-    <button id="aboutBtn">About</button>
+    <button id="aboutBtn">About</button> <button id="tourBtn" type="button">Take the tour</button>
   </div>
 </div>
 <div id="split" role="separator" aria-orientation="horizontal" aria-label="Drag to share the panel between its two sections" tabindex="0"></div>
@@ -604,7 +609,8 @@ function styleHalos(Y){
 // Hover or tap on the map fills the details panel (see the globe section).
 function popupHtml(name){
   var mine = cases.filter(function(c){ return shown(c) && started(c, year) && (c.r[C.polygon] || c.r[C.country]) === name; });
-  return mine.map(caseHtml).join('');
+  // Cases under way this year are marked; ended ones fade.
+  return mine.map(function(c){ return caseHtml(c).replace('<div class="case">', '<div class="case ' + (active(c, year) ? 'now' : 'later') + '">'); }).join('');
 }
 
 function caseHtml(c){
@@ -1224,21 +1230,39 @@ gEl.addEventListener('wheel', function(e){
 var info = $('info');
 // Opening the panel moves the map, so only a click opens it. Once it is
 // open, pointing at a country is enough.
-function gTip(e, name){ if(e.type === 'click' || !info.hidden && !timer){ showInfo(name); } }
+// A click keeps a country's details until it, or the open map, is clicked
+// again, or the panel is closed; pointing elsewhere does not replace them.
+var kept = null;
+function gTip(e, name){
+  if(e.type === 'click'){
+    if(e.originalEvent){ L.DomEvent.stopPropagation(e); }
+    kept = kept === name ? null : name; showInfo(name); return;
+  }
+  if(!info.hidden && !timer && !kept){ showInfo(name); }
+}
 function showInfo(name){
   var html = popupHtml(name);
   if(!html){ return; }
   stop();
   info.querySelector('.ibd').innerHTML = html;
   info.querySelector('.ihd span').textContent = name;
+  keepNote();
   if(info.hidden){ info.hidden = false; renderGlobe(); }
 }
+function keepNote(){
+  var p = document.createElement('p');
+  p.className = 'lbl keep';
+  p.textContent = kept ? 'Kept. Click it again, or the open map, to let go.' : 'Click a country to keep it here.';
+  info.querySelector('.ibd').prepend(p);
+}
+map.on('click', function(){ if(kept){ var n = kept; kept = null; showInfo(n); } });
 // Keep an open panel in step with the year, powers and case filter.
 function refreshInfo(){
   if(info.hidden){ return; }
   if(feeding()){ feed(); return; }
   var name = info.querySelector('.ihd span').textContent;
   info.querySelector('.ibd').innerHTML = popupHtml(name) || '<p class="lbl">No cases here by ' + year + ' for the powers shown.</p>';
+  keepNote();
 }
 
 // The feed, while playing: every case begun so far in full, newest year
@@ -1251,6 +1275,7 @@ var pinned = null;
 function feeding(){ return document.body.classList.contains('live'); }
 function allDead(c){ return (c.r[C.deaths] || 0) + (c.r[C.after] || 0); }
 function startFeed(){
+  kept = null;
   document.body.classList.add('live');
   info.hidden = false;
   info.querySelector('.ihd span').textContent = 'Attempts as they begin';
@@ -1281,7 +1306,7 @@ function feed(){
 }
 
 // Closing the feed while playing keeps it away until the next Play.
-$('infoClose').onclick = function(){ document.body.classList.remove('live'); info.hidden = true; renderGlobe(); };
+$('infoClose').onclick = function(){ kept = null; document.body.classList.remove('live'); info.hidden = true; renderGlobe(); };
 
 function setViewMode(v){
   var playing = !!timer;
@@ -1409,6 +1434,12 @@ $('aboutBtn').onclick = function(){ $('about').style.display = 'flex'; };
 $('closeAbout').onclick = function(){ $('about').style.display = 'none'; };
 $('about').onclick = function(e){ if(e.target === this){ this.style.display = 'none'; } };
 document.addEventListener('keydown', function(e){ if(e.key === 'Escape'){ $('about').style.display = 'none'; } });
+
+// For the tour (tour-steps.js): set the scene each step explains.
+window.APP = {year:function(y){ stop(); setYear(y); },
+  view:function(v){ if(view !== v){ setViewMode(v); drawPowers(); } },
+  country:function(name){ stop(); kept = name; showInfo(name); },
+  reset:function(){ stop(); kept = null; info.hidden = true; document.body.classList.remove('live'); setYear(START); renderGlobe(); }};
 
 drawChart();
 setYear(START);
